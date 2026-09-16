@@ -340,6 +340,7 @@ pub(crate) fn process_turn_internal(
                 mode: response_plan_v2,
                 authority: response_plan_v2_authority,
             },
+        salience_weights_v2,
         essence_v2_ablation,
         subject_authority,
     } = options;
@@ -422,7 +423,7 @@ pub(crate) fn process_turn_internal(
         "prepare",
         state,
         input_context,
-        |state, input| stages::prepare_stage(state, input, subject_authority),
+        |state, input| stages::prepare_stage(state, input, subject_authority, salience_weights_v2),
     ) {
         Ok(context) => context,
         Err(error) => {
@@ -885,6 +886,44 @@ mod tests {
             authority_only.response_plan_v2.authority,
             ResponsePlanV2Authority::Canary
         );
+    }
+
+    #[test]
+    fn salience_weights_default_is_calibrated_production() {
+        // C3 plumbing: the default turn must behave exactly like an
+        // explicit calibrated selection — the new option changes
+        // nothing unless the drill overrides it.
+        use crate::turn_api::TurnOptions;
+        let prompts = [
+            "что такое свобода?",
+            "свобода это возможность выбора",
+            "ты противоречишь себе: выбор без прошлого слеп?",
+            "что такое внимание?",
+        ];
+        for (index, text) in prompts.iter().enumerate() {
+            let session = format!("weights-identity-{index}");
+            let input = TurnInput {
+                session_id: session.clone(),
+                raw_text: (*text).into(),
+            };
+            let mut baseline = test_state(&session);
+            let default_output =
+                process_turn_with_options(&input, &mut baseline, TurnOptions::new());
+            let mut explicit = test_state(&session);
+            let explicit_output = process_turn_with_options(
+                &input,
+                &mut explicit,
+                TurnOptions::new()
+                    .with_salience_weights_v2(qxfx0_self_v2::SalienceWeightsV2::calibrated()),
+            );
+            assert_eq!(default_output.response, explicit_output.response);
+            assert_eq!(default_output.family, explicit_output.family);
+            assert_eq!(
+                default_output.holistic_dominant,
+                explicit_output.holistic_dominant
+            );
+            assert_eq!(default_output.blocked, explicit_output.blocked);
+        }
     }
 
     #[test]

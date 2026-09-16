@@ -22,7 +22,7 @@ use qxfx0_self::{
 use qxfx0_self_v2::{
     advance_essence, check_blanket_transition, check_initial_blanket, compute_conatus_energy,
     compute_salience, empty_essence, BlanketRecord, EssenceAblation, EssenceAdvanceTrace,
-    EssenceTurnInput, SalienceWeightsV2, SelfBlanketSnapshot,
+    EssenceTurnInput, SelfBlanketSnapshot,
 };
 use qxfx0_semantic::{
     cached_semantic_network, derive_atoms, network::activate as network_activate,
@@ -80,6 +80,7 @@ pub fn prepare_stage(
     state: &mut SystemState,
     input: TurnInputContext,
     authority: crate::SubjectAuthority,
+    salience_weights: qxfx0_self_v2::SalienceWeightsV2,
 ) -> Result<PreparedTurnContext, String> {
     let field = state.semantic.field.clone();
     // ADR-0044 migration M1+M2: the Conatus/Salience/Deliberation
@@ -143,7 +144,7 @@ pub fn prepare_stage(
                 &[],
             );
             let verdict = compute_salience(
-                SalienceWeightsV2::calibrated(),
+                salience_weights,
                 energy,
                 &field,
                 // Density doctrine: the top-down novelty signal
@@ -1406,7 +1407,13 @@ mod tests {
             PropositionParser::parse(&raw_text),
             false,
         );
-        prepare_stage(&mut state, input, authority).unwrap()
+        prepare_stage(
+            &mut state,
+            input,
+            authority,
+            qxfx0_self_v2::SalienceWeightsV2::calibrated(),
+        )
+        .unwrap()
     }
 
     #[test]
@@ -1454,8 +1461,13 @@ mod tests {
                 PropositionParser::parse(&raw_text),
                 false,
             );
-            let prepared =
-                prepare_stage(&mut state, input, crate::SubjectAuthority::V1Authority).unwrap();
+            let prepared = prepare_stage(
+                &mut state,
+                input,
+                crate::SubjectAuthority::V1Authority,
+                qxfx0_self_v2::SalienceWeightsV2::calibrated(),
+            )
+            .unwrap();
             let routed = route_stage(&mut state, prepared, false).unwrap();
             let planned = plan_shadow_stage(&mut state, routed).unwrap();
             state.semantic.field.atmosphere.arousal = arousal;
@@ -1518,8 +1530,13 @@ mod tests {
             qxfx0_semantic::composer::PropositionMode::Reflect,
             "precondition: legacy misses this shape"
         );
-        let prepared =
-            prepare_stage(&mut state, input, crate::SubjectAuthority::V1Authority).unwrap();
+        let prepared = prepare_stage(
+            &mut state,
+            input,
+            crate::SubjectAuthority::V1Authority,
+            qxfx0_self_v2::SalienceWeightsV2::calibrated(),
+        )
+        .unwrap();
         let routed = route_stage(&mut state, prepared, false).unwrap();
         assert_eq!(routed.family(), CanonicalMoveFamily::CMReflect);
         // Deterministic: same input, same family.
@@ -1533,8 +1550,13 @@ mod tests {
             PropositionParser::parse(&raw_text),
             false,
         );
-        let prepared =
-            prepare_stage(&mut again, input, crate::SubjectAuthority::V1Authority).unwrap();
+        let prepared = prepare_stage(
+            &mut again,
+            input,
+            crate::SubjectAuthority::V1Authority,
+            qxfx0_self_v2::SalienceWeightsV2::calibrated(),
+        )
+        .unwrap();
         let rerouted = route_stage(&mut again, prepared, false).unwrap();
         assert_eq!(rerouted.family(), CanonicalMoveFamily::CMReflect);
     }
@@ -1571,8 +1593,13 @@ mod tests {
             PropositionParser::parse(&raw_text),
             false,
         );
-        let prepared =
-            prepare_stage(&mut state, input, crate::SubjectAuthority::V2Authority).unwrap();
+        let prepared = prepare_stage(
+            &mut state,
+            input,
+            crate::SubjectAuthority::V2Authority,
+            qxfx0_self_v2::SalienceWeightsV2::calibrated(),
+        )
+        .unwrap();
         // Default field (resonance 0.5, arousal 0.4, rest 0.5): the
         // canonical verdict leans holistic at 0.52 confidence — below
         // the 0.7 escalation floor — so the ladder takes
@@ -1623,8 +1650,13 @@ mod tests {
             PropositionParser::parse(&raw_text),
             false,
         );
-        let prepared =
-            prepare_stage(&mut state, input, crate::SubjectAuthority::V1Authority).unwrap();
+        let prepared = prepare_stage(
+            &mut state,
+            input,
+            crate::SubjectAuthority::V1Authority,
+            qxfx0_self_v2::SalienceWeightsV2::calibrated(),
+        )
+        .unwrap();
         let routed = route_stage(&mut state, prepared, false).unwrap();
         let planned = plan_shadow_stage(&mut state, routed).unwrap();
         let rendered = render_stage(
@@ -1705,8 +1737,13 @@ mod tests {
                 PropositionParser::parse("что такое флюгегехаймен?"),
                 false,
             );
-            let prepared =
-                prepare_stage(&mut state, input, crate::SubjectAuthority::V1Authority).unwrap();
+            let prepared = prepare_stage(
+                &mut state,
+                input,
+                crate::SubjectAuthority::V1Authority,
+                qxfx0_self_v2::SalienceWeightsV2::calibrated(),
+            )
+            .unwrap();
             let routed = route_stage(&mut state, prepared, false).unwrap();
             let planned = plan_shadow_stage(&mut state, routed).unwrap();
             let rendered = render_stage(

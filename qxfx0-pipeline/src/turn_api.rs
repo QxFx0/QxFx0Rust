@@ -20,7 +20,7 @@ use std::time::Instant;
 /// selects `AuditedPlan` explicitly). A new staged feature extends this
 /// struct instead of multiplying `process_turn_*` entry points, so behaviour
 /// selection stays data rather than a combinatorial set of function names.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct TurnOptions {
     pub renderer_authority: RendererAuthority,
     pub doubt_shadow: DoubtShadowMode,
@@ -30,6 +30,12 @@ pub struct TurnOptions {
     pub fact_grounded: fact_grounded::FactGroundedRollout,
     pub thesis_projection: fact_grounded::ThesisProjectionRollout,
     pub response_plan_v2: ResponsePlanV2Config,
+    /// V2 salience controller weights (C3 tuning surface). Production is
+    /// the calibrated set; the grid drill overrides per candidate while
+    /// every other call site stays on default. Manual `Default` (below)
+    /// keeps this pinned to calibrated — a derived default would silently
+    /// fall back to builtin and drift every bias downstream.
+    pub salience_weights_v2: qxfx0_self_v2::SalienceWeightsV2,
     /// B2 ablation arm of the V2 subject core (ADR-0043 U2). `Enabled` is
     /// the law and the default; `CommitDisabled` is set only by explicit
     /// test/CLI switches for the ablated control group — never persisted,
@@ -40,6 +46,24 @@ pub struct TurnOptions {
     /// only by explicit switches for pinned comparisons — never
     /// persisted, never a second default.
     pub subject_authority: SubjectAuthority,
+}
+
+impl Default for TurnOptions {
+    fn default() -> Self {
+        Self {
+            renderer_authority: RendererAuthority::default(),
+            doubt_shadow: DoubtShadowMode::default(),
+            anomaly_shadow: AnomalyShadowMode::default(),
+            clarification: ClarificationMode::default(),
+            suppression: SameTopicSuppressionMode::default(),
+            fact_grounded: fact_grounded::FactGroundedRollout::default(),
+            thesis_projection: fact_grounded::ThesisProjectionRollout::default(),
+            response_plan_v2: ResponsePlanV2Config::default(),
+            salience_weights_v2: qxfx0_self_v2::SalienceWeightsV2::calibrated(),
+            essence_v2_ablation: EssenceAblation::default(),
+            subject_authority: SubjectAuthority::default(),
+        }
+    }
 }
 
 impl TurnOptions {
@@ -96,6 +120,13 @@ impl TurnOptions {
         // caller (`with_response_plan_v2`). A builder that silently sets
         // two fields was the coupling the audit flagged.
         self.response_plan_v2.authority = authority;
+        self
+    }
+
+    /// Override the V2 salience weights (C3 grid drill). Production paths
+    /// never call this; the default is the calibrated set.
+    pub fn with_salience_weights_v2(mut self, weights: qxfx0_self_v2::SalienceWeightsV2) -> Self {
+        self.salience_weights_v2 = weights;
         self
     }
 
