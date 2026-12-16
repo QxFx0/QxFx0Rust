@@ -449,10 +449,19 @@ fn main() -> anyhow::Result<()> {
         RendererAuthority::AuditedPlan
     };
 
-    ctrlc::set_handler(|| {
-        SHUTDOWN.store(true, Ordering::SeqCst);
-    })
-    .map_err(|e| anyhow::anyhow!("Failed to set Ctrl+C handler: {}", e))?;
+    // Only long-running commands need the cooperative handler. One-shot
+    // commands keep the default signal behavior, so SIGTERM still terminates
+    // a stuck `turn` immediately.
+    let needs_shutdown_handler = matches!(
+        &cli.command,
+        Commands::Chat | Commands::Selfplay { .. } | Commands::Serve { .. }
+    );
+    if needs_shutdown_handler {
+        ctrlc::set_handler(|| {
+            SHUTDOWN.store(true, Ordering::SeqCst);
+        })
+        .map_err(|e| anyhow::anyhow!("Failed to set Ctrl+C handler: {}", e))?;
+    }
 
     match cli.command {
         Commands::Turn {
@@ -972,7 +981,17 @@ fn main() -> anyhow::Result<()> {
             let listener = qxfx0_serve::bind(&socket)?;
             info!("serving turns on {}", socket.display());
             println!("listening: {}", socket.display());
-            qxfx0_serve::serve(listener, &cli.db)?;
+            let result = qxfx0_serve::serve_until(
+                listener,
+                &cli.db,
+                &qxfx0_serve::ServeConfig::default(),
+                &SHUTDOWN,
+            );
+            if result.is_ok() {
+                info!("shutdown complete");
+                println!("stopped: {}", socket.display());
+            }
+            result?;
             Ok(())
         }
         Commands::Metrics {

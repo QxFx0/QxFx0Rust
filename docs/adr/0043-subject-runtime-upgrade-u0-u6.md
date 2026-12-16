@@ -277,3 +277,30 @@ the binary that actually ships. **CLOSED by v36** (2026-08-26, 1000/1000
 turns @60 s idle, `slow_turns=0`, p99 697 ms) against the post-U2 release
 binary. Future U-phase landings that touch the turn path re-run the cadence
 soak as before (manual/nightly; CI keeps the 30-turn smoke).
+
+## U1 addendum — transport hardening (2026-12-16)
+
+The U1 daemon contract was tightened after the 2026-12 audit. These are
+transport and lifecycle bounds; turn semantics and response bytes are
+unchanged.
+
+- **Owner-only state.** `bind` creates a missing socket parent with mode
+  `0700` and always sets the socket to `0600`. `Persistence::open` creates
+  or tightens the SQLite file to `0600` (Unix), so the CLI and the daemon
+  share the same local-privacy default.
+- **Bounded framing.** One request line is capped at 64 KiB excluding the
+  newline. An oversized line receives `{"error":"request line exceeds …"}`
+  and that connection closes; the daemon keeps serving. Invalid UTF-8 gets
+  an error reply without stopping the connection.
+- **Bounded waiting.** Connections have a 5-minute idle read timeout and a
+  30-second write timeout. At most 64 connections are admitted; excess
+  clients receive an explicit capacity error and are not queued.
+- **Cooperative shutdown.** `serve_until` polls a shutdown flag, stops
+  accepting, drains active connections for up to 10 seconds, and removes
+  the socket. The CLI installs a `SIGINT`/`SIGTERM` handler and uses this
+  path.
+- **Panic containment.** The release profile uses `panic = "unwind"` so a
+  panic in one connection or one turn is caught at the worker boundary and
+  returned as an internal error; it cannot abort every other session. A
+  turn panic unwinds through the open SQLite transaction, which rolls it
+  back, leaving the connection usable.
