@@ -102,7 +102,14 @@ fn expected_audited_surface(topic: &qxfx0_semantic::ArguedTopic) -> String {
     if let Some(consequence) = topic.consequence() {
         sentences.push(labeled_sentence("Следствие", consequence.surface()));
     }
-    sentences.push("Проверка: верно ли это?".into());
+    sentences.push(format!(
+        "Проверка: верно ли, что {}?",
+        topic
+            .thesis()
+            .surface()
+            .trim()
+            .trim_end_matches(['.', '!', '?'])
+    ));
     sentences.join(" ")
 }
 

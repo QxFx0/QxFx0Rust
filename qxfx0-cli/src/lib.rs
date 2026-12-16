@@ -2654,7 +2654,9 @@ mod tests {
         .expect("turn should succeed");
 
         assert!(response.starts_with("Тезис: свобода предполагает возможность выбора."));
-        assert!(response.ends_with("Проверка: верно ли это?"));
+        assert!(
+            response.ends_with("Проверка: верно ли, что свобода предполагает возможность выбора?")
+        );
     }
 
     /// M7.2 — chat-mode EOF must still persist state. We spawn the actual

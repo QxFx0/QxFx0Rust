@@ -69,8 +69,17 @@ pub fn render_audited_plan(plan: &ReadyResponsePlan) -> Result<String, String> {
             surface_for(topic, statement_ref(consequence)?)?,
         ));
     }
-    sentences.push("Проверка: верно ли это?".into());
+    sentences.push(check_sentence(thesis_surface));
     Ok(sentences.join(" "))
+}
+
+/// Agenda-setting surface for the plan's `CheckAgreement` obligation. It is
+/// derived from the admitted thesis leaf, so it stays deterministic and
+/// topic-specific instead of repeating one universal question for every
+/// audited topic.
+fn check_sentence(thesis_surface: &str) -> String {
+    let thesis = thesis_surface.trim().trim_end_matches(['.', '!', '?']);
+    format!("Проверка: верно ли, что {thesis}?")
 }
 
 fn exactly_one_claim(plan: &ReadyResponsePlan, role: ClaimRole) -> Result<&PlannedClaim, String> {
@@ -302,7 +311,44 @@ mod tests {
         assert!(rendered.starts_with("Тезис: "));
         assert!(rendered.contains("Контрпункт: "));
         assert!(rendered.contains("Следствие: "));
-        assert!(rendered.ends_with("Проверка: верно ли это?"));
+        assert!(
+            rendered.ends_with("Проверка: верно ли, что свобода предполагает возможность выбора?")
+        );
+    }
+
+    #[test]
+    fn check_sentence_is_grounded_in_the_topic_thesis() {
+        assert_eq!(
+            check_sentence("свобода предполагает возможность выбора"),
+            "Проверка: верно ли, что свобода предполагает возможность выбора?"
+        );
+        assert_eq!(
+            check_sentence("память реконструирует, а не копирует."),
+            "Проверка: верно ли, что память реконструирует, а не копирует?"
+        );
+    }
+
+    #[test]
+    fn every_admitted_topic_has_a_distinct_check_sentence() {
+        let registry = argued_topic_registry().unwrap();
+        let mut seen = std::collections::BTreeSet::new();
+        for topic in registry.topics() {
+            let sentence = check_sentence(topic.thesis().surface());
+            assert!(
+                sentence.starts_with("Проверка: верно ли, что "),
+                "unexpected check surface: {sentence}"
+            );
+            assert!(
+                sentence.ends_with('?') && !sentence.ends_with("??"),
+                "check surface must carry exactly one question mark: {sentence}"
+            );
+            assert!(
+                seen.insert(sentence.clone()),
+                "duplicate check sentence for topic '{}': {sentence}",
+                topic.topic().as_str()
+            );
+        }
+        assert_eq!(seen.len(), 141);
     }
 
     #[test]

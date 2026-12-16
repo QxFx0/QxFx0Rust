@@ -389,4 +389,28 @@ mod tests {
         assert_eq!(report.topics.len(), 141);
         assert_eq!(report.unique_responses, 141);
     }
+
+    #[test]
+    fn renderer_audit_meets_the_sentence_diversity_gate() {
+        let report = run_renderer_diversity_audit(3).unwrap();
+        assert_eq!(
+            report.unique_sentences, report.total_sentences,
+            "every audited sentence must be unique; repeated: {:?}",
+            report.max_repeated_sentence
+        );
+        assert_eq!(report.repeated_sentence_kinds, 0);
+        assert_eq!(report.repeated_sentence_occurrences, 0);
+        assert_eq!(
+            report.max_repeated_sentence.as_ref().map(|r| r.count),
+            Some(1)
+        );
+        assert_eq!(report.unique_normalized_openings, report.audited_topics);
+        assert_eq!(
+            report
+                .max_repeated_normalized_opening
+                .as_ref()
+                .map(|r| r.count),
+            Some(1)
+        );
+    }
 }
