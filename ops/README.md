@@ -33,8 +33,9 @@ probe is invalid or too slow. Use `metrics --json` for JSON output.
 
 ## systemd installation
 
-1. Install the release binary as `/usr/local/bin/qxfx0` and copy `ops/` to
-   `/opt/qxfx0/ops/`.
+1. Install the release binary as `/usr/local/bin/qxfx0`, copy `ops/` to
+   `/opt/qxfx0/ops/`, and copy `scripts/diagnostic-soak-1000.sh` and
+   `scripts/soak-report.sh` to `/opt/qxfx0/scripts/`.
 2. Create a locked-down `qxfx0` user, `/var/lib/qxfx0`, and
    `/var/backups/qxfx0` with ownership `qxfx0:qxfx0`.
 3. Copy `ops/qxfx0.env.example` to `/etc/qxfx0/qxfx0.env` and adjust paths and
@@ -43,8 +44,28 @@ probe is invalid or too slow. Use `metrics --json` for JSON output.
 
 ```bash
 systemctl daemon-reload
-systemctl enable --now qxfx0-backup.timer qxfx0-monitor.timer
+systemctl enable --now qxfx0-backup.timer qxfx0-monitor.timer qxfx0-soak.timer
 systemctl list-timers 'qxfx0-*'
+```
+
+## Nightly 1000-turn soak (ADR-0045 B3)
+
+`qxfx0-soak.timer` starts `qxfx0-soak.service` daily at 03:15 local time. The
+wrapper runs `diagnostic-soak-1000.sh` against a fresh diagnostic database with
+the default 1000 turns, 60-second cadence and 2000 ms response budget, then
+archives `pilot.status`, `pilot.report`, `pilot.log`, `turns.jsonl` and
+`summary.report` under `$QXFX0_SOAK_ROOT/qxfx0-soak-<UTC timestamp>/`. Archives
+older than `$QXFX0_SOAK_RETENTION_DAYS` (default 14) are removed. The soak uses
+its own diagnostic database and never touches the production session database.
+
+The 30-turn smoke soak stays in CI (`diagnostic-soak-1000.sh` with
+`QXFX0_DIAGNOSTIC_TURNS=30`); changing the 2000 ms latency threshold requires an
+ADR. Check the latest archive and timer state with:
+
+```bash
+ls -1t /var/lib/qxfx0/soaks/qxfx0-soak-*/pilot.status | head -n 1
+cat "$(ls -1t /var/lib/qxfx0/soaks/qxfx0-soak-*/pilot.status | head -n 1)"
+systemctl list-timers qxfx0-soak.timer
 ```
 
 Timer output and failures are retained by journald:

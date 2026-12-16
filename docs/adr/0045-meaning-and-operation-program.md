@@ -1,6 +1,7 @@
 # ADR 0045: Программа «Понимание и операция» — вход, память, продукт, долг
 
-Status: proposed (2026-09-14)
+Status: accepted — phases A/C/D landed; B3 ops soak timer landed; B2/B4
+human-operated; C2 deferred pending its trigger (2026-12-16)
 
 ## Цель
 
@@ -32,6 +33,7 @@ Status: proposed (2026-09-14)
 генитивы, опечатки, неизвестные) — чанк или честный фолбэк;
 ноль дрейфа вне новых кейсов (полный гейт зелёный без обновлений,
 кроме добавленных).
+**Статус (2026-09-14)**: landed (`qxfx0-semantic/src/noun_phrase.rs`).
 
 ### A2. Композиция смыслов из юнитов фрейма
 **Проблема**: юниты `InputFrame` ни во что не складываются.
@@ -42,6 +44,8 @@ Status: proposed (2026-09-14)
 (`разница между X и Y` из чанков вместо сплита по `и`).
 **Приёмка**: golden-таблица композиций; Connect на чанках проходит
 существующие Connect-тесты без обновлений.
+**Статус (2026-09-14)**: landed as `comparison_pair`/`ComposedPair` over
+`chunk_all` (Connect unpacking without string split; school corpus green).
 
 ### A3. Инференс глубже
 **Проблема**: 10 транзитивных + 5 симметричных типов, пороги V1.
@@ -51,6 +55,9 @@ Status: proposed (2026-09-14)
 рёбер (поле + floor 0.25 по образцу Haskell, с дефолтами для
 старых строк). Каждый пункт — отдельный коммит с гейтом.
 **Приёмка**: golden-расширения parity-фикстур; инварианты в doctor.
+**Статус (2026-09-14)**: landed — 14 transitive / 6 symmetric types,
+V2 ÷10 energy scale at Prepare, chain-decayed derived-edge confidence
+with floor 0.25.
 
 ## Фаза B. Операция и продукт (дешёвое, давно ждёт)
 
@@ -69,6 +76,10 @@ Push ветки + PR (включая `force-push` slim-истории — отд
 ### B3. Soak-регламент
 Ночной 1000-turn вместо ручных запусков (cron + `pilot.status`
 архив); 30-turn smoke остаётся в CI. Порог не менять без ADR.
+**Статус (2026-12-16)**: ops-обёртка `ops/qxfx0-soak.sh` и
+`ops/systemd/qxfx0-soak.{service,timer}` архивируют timestamped
+`pilot.status`/`pilot.report` под `QXFX0_SOAK_ROOT` с retention 14 дней;
+порог 2000 мс и 30-turn CI smoke не менялись.
 
 ### B4. Первая editorial-волна
 `export-pack` фийд → ручной merge первой released-группы в
@@ -102,6 +113,9 @@ pack-источники → pack-гейты (census/parse) → документ�
 перенесённого nudge. Процедура Haskell (`Learning/Tuning`) как
 образец, Acceptance: non-regressing кандидат + doctor-bound
 (±0.05 уже в инвариантах).
+**Статус (2026-09-14)**: grid drill выполнен, вердикт — STAND
+(`docs/operations/c3-grid/`): nudge остаётся, структурный разрыв
+formal-меток не решается весами.
 
 ## Фаза D. Долг из аудитов (фон)
 

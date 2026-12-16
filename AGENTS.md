@@ -53,4 +53,5 @@
   per turn is the intended fully-cold stress but requires root.
 - CI runs a 30-turn smoke of the same script (`Run cadence smoke soak` step:
   `QXFX0_DIAGNOSTIC_TURNS=30`, interval 0, budget 2000ms) on the release
-  binary; the full 1000-turn soak stays manual/nightly.
+  binary; the full 1000-turn soak stays manual/nightly (ops deployment example:
+  `ops/systemd/qxfx0-soak.{service,timer}` + `ops/qxfx0-soak.sh`).

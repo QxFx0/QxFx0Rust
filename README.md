@@ -401,7 +401,8 @@ for review, including 271 candidates without typed slots. Promotion remains
 disabled until those candidates pass the same audited admission boundary.
 
 Production examples for daily backup retention, five-minute monitoring,
-systemd timers and logrotate are in [`ops/`](ops/README.md). `metrics` exits
+the nightly 1000-turn soak archive, systemd timers and logrotate are in
+[`ops/`](ops/README.md). `metrics` exits
 non-zero when doctor fails, DB storage exceeds its configured threshold, or
 the response probe is invalid or too slow.
 
