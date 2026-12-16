@@ -10,15 +10,20 @@ fn provisional_sightings_survive_separate_cli_processes() {
     assert_success(&turn(&db, "provisional", "ксеномодус это важно"));
     assert_success(&turn(&db, "provisional", "ксеномодус снова здесь"));
 
-    // v16 columns are self-contained: a fresh CLI process must load the
-    // candidate even when the compatibility `state_json` mirror is unusable.
+    // v17 writes the split columns without the legacy state_json mirror; a
+    // fresh CLI process must load the candidate from those columns alone.
     let connection = rusqlite::Connection::open(&db).unwrap();
-    connection
-        .execute(
-            "UPDATE runtime_sessions SET state_json = ?1 WHERE id = ?2",
-            ["{not-valid-json}", "provisional"],
+    let state_json: Option<String> = connection
+        .query_row(
+            "SELECT state_json FROM runtime_sessions WHERE id = ?1",
+            ["provisional"],
+            |row| row.get(0),
         )
         .unwrap();
+    assert!(
+        state_json.is_none(),
+        "v17 must not write the legacy state_json mirror"
+    );
     drop(connection);
     assert_success(&turn(&db, "provisional", "что такое свобода?"));
 

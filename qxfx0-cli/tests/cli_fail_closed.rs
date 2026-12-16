@@ -55,12 +55,23 @@ fn corrupted_session_column_is_rejected_without_further_mutation() {
 }
 
 #[test]
-fn doctor_reports_v16_mirror_drift_and_load_skips_the_mirror() {
-    let dir = TestDir::new("v16-mirror-drift");
+fn doctor_reports_legacy_blobs_and_rewrite_clears_the_v17_storage() {
+    let dir = TestDir::new("v17-legacy-blob");
     let db = dir.join("state.db");
     assert_success(&turn(&db, SESSION, "что такое свобода?"));
 
     let connection = rusqlite::Connection::open(&db).unwrap();
+    let state_json: Option<String> = connection
+        .query_row(
+            "SELECT state_json FROM runtime_sessions WHERE id = ?1",
+            [SESSION],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(
+        state_json.is_none(),
+        "v17 must not write the legacy state_json mirror"
+    );
     connection
         .execute(
             "UPDATE runtime_sessions SET state_json = ?1 WHERE id = ?2",
@@ -69,30 +80,44 @@ fn doctor_reports_v16_mirror_drift_and_load_skips_the_mirror() {
         .unwrap();
     drop(connection);
 
-    let doctor = run(&db, &["doctor", "--json"]);
-    assert_rejected_without_secret(&doctor, SECRET);
-    let report: serde_json::Value = serde_json::from_slice(&doctor.stdout).unwrap();
-    assert_eq!(report["healthy"], false);
+    // A leftover blob from a legacy row does not affect v17 load or health;
+    // doctor surfaces it as a remaining legacy blob count.
+    let report = doctor_json(&db);
+    assert_eq!(report["healthy"], true);
     let storage = report["checks"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|check| check["name"] == "State storage v16")
-        .expect("doctor reports state storage v16");
-    assert_eq!(storage["passed"], false);
+        .find(|check| check["name"] == "State storage v17")
+        .expect("doctor reports state storage v17");
+    assert_eq!(storage["passed"], true);
     assert!(
         storage["details"]
             .as_str()
             .unwrap()
-            .contains("compatibility mirror is malformed"),
+            .contains("1 sessions: 1 column rows, 0 legacy fallback rows, 1 remaining state_json legacy blobs"),
         "{}",
         storage["details"]
     );
 
-    // The v16 columns are self-contained: a fresh process still serves a turn,
-    // and its save rewrites the compatibility mirror.
+    // Rewriting the row through the normal turn path clears the legacy blob.
     assert_success(&turn(&db, SESSION, "что такое свобода?"));
-    assert!(doctor_json(&db)["healthy"].as_bool().unwrap());
+    let report = doctor_json(&db);
+    assert_eq!(report["healthy"], true);
+    let storage = report["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|check| check["name"] == "State storage v17")
+        .expect("doctor reports state storage v17");
+    assert!(
+        storage["details"]
+            .as_str()
+            .unwrap()
+            .contains("0 remaining state_json legacy blobs"),
+        "{}",
+        storage["details"]
+    );
 }
 
 #[test]

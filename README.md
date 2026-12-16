@@ -8,7 +8,7 @@ The system is self-contained: it does not call an LLM or an external knowledge s
 
 The CLI is the supported production surface. It includes:
 
-- atomic SQLite persistence and automatic compatibility migration to schema v16;
+- atomic SQLite persistence and automatic compatibility migration to schema v17;
 - seven-stage turn processing with guard rollback and governance events;
 - a hard crisis gate (Protocol B v1.1) that runs before the length gate,
   returns a deterministic surface with real RU resources (`112`,
@@ -243,8 +243,9 @@ Flip-предложение (`flip-draft` / `flip-verify`, ADR-0043 U6.2) — м
 
 `doctor` is an executable health gate, not an informational banner. It checks:
 
-- SQLite `quick_check`, foreign keys, schema v16, every stored session and
-  v16 column/mirror consistency (with legacy fallback row counts);
+- SQLite `quick_check`, foreign keys, schema v17, every stored session and
+  authoritative split-column consistency (with legacy fallback and remaining
+  `state_json` blob counts);
 - seed-graph identities, endpoints, indexes and covered topics;
 - concept, fact and active knowledge-pack manifests, hashes and conflicts;
 - FactId-grounded Perspective capacity and curated counterpoint links;
@@ -258,8 +259,8 @@ It exits non-zero if any check fails:
 
 ```text
 QxFx0 Rust v0.1.1 health check:
-  [OK] SQLite: schema v16, quick_check/foreign keys/session states valid
-  [OK] State storage v16: 0 sessions: 0 v16 column rows, 0 legacy state_json fallback rows; columns match compatibility mirror
+  [OK] SQLite: schema v17, quick_check/foreign keys/session states valid
+  [OK] State storage v17: 0 sessions: 0 column rows, 0 legacy fallback rows, 0 remaining state_json legacy blobs
   [OK] Performance diagnostics: opt-in qxfx0.turn-diagnostics.v1 records stage timing, SQLite write-lock/commit timing, and host metadata outside session state
   [OK] Seed graph: 207 atoms, 346 relations, 141 covered topics
   [OK] Content plan assets: recognition_topics_total=141, content_predicates_total=291, argued_topics_admitted=141, argued_predicates_admitted=141, profile_enabled=audited_v1
@@ -325,7 +326,7 @@ target/release/qxfx0 renderer-audit --opening-words 3 --json
 
 ## SQLite migration, backup and recovery
 
-The database is upgraded automatically on open. Migrations are idempotent and transactional (current version: v16). Schema v16 additively stores `dialogue_json`, `last_turn_decision_json`, `governance_log_json`, `pack_set_fingerprint` and `provisional_atoms_json`, while `state_json` remains a dual-write compatibility mirror until v17. Legacy rows fall back lazily to `state_json`; `doctor` audits columns against the mirror. It supports the historical `runtime_sessions` layout and deliberately leaves the legacy `schema_version` table untouched. File databases use WAL, foreign keys, a five-second busy timeout and `synchronous=NORMAL`.
+The database is upgraded automatically on open. Migrations are idempotent and transactional (current version: v17). Schema v16 moved `dialogue`, `last_turn_decision`, `governance_log`, `pack_set_fingerprint` and `provisional_atoms` into authoritative columns (`dialogue_json`, `last_turn_decision_json`, `governance_log_json`, `pack_set_fingerprint`, `provisional_atoms_json`); v17 removes the dual-write compatibility mirror: `save_state` no longer writes `state_json`, rewriting a legacy row clears its blob, and `state_json` becomes nullable. Rows that still lack a split column fall back lazily to `state_json` until rewritten; `doctor` reports how many legacy blobs remain. Rollback from v17 to v15 requires a backup. The migration supports the historical `runtime_sessions` layout (including `started_at`) and deliberately leaves the legacy `schema_version` table untouched. File databases use WAL, foreign keys, a five-second busy timeout and `synchronous=NORMAL`.
 
 Back up before upgrading a valuable database. The built-in command opens the
 source read-only, uses SQLite's online backup API, verifies the partial copy,

@@ -53,17 +53,6 @@ pub struct PromotionEvaluationSummary {
     pub overlay_usage_cases: i64,
 }
 
-fn same_json_value<T: serde::Serialize, U: serde::Serialize>(
-    left: &T,
-    right: &U,
-) -> Result<bool, PersistenceError> {
-    let left = serde_json::to_value(left)
-        .map_err(|error| PersistenceError::Serialization(error.to_string()))?;
-    let right = serde_json::to_value(right)
-        .map_err(|error| PersistenceError::Serialization(error.to_string()))?;
-    Ok(left == right)
-}
-
 fn perspective_authority_violations(state: &SystemState) -> Vec<String> {
     let mut violations = Vec::new();
     let active_pack = qxfx0_semantic::active_pack_set();
@@ -162,19 +151,21 @@ impl SaveStateTimings {
     }
 }
 
-/// One offline audit of the ADR-0047 storage split.
+/// One offline audit of the ADR-0047 storage split (schema v17).
 ///
-/// `v16_rows` are read without touching `state_json`; `legacy_rows` still
-/// depend on the fallback for at least one field. `mirror_mismatches` lists
-/// fully migrated rows whose compatibility mirror disagrees with the
-/// authoritative columns, which is a doctor failure even though the turn
-/// path itself would still load correctly.
+/// `column_rows` have every authoritative split column and load without
+/// touching `state_json`; `legacy_rows` still depend on the fallback for at
+/// least one field. `legacy_blob_rows` counts rows that still carry a non-NULL
+/// `state_json` compatibility blob from v15/v16 until their next rewrite.
+/// `issues` lists malformed or inconsistent authoritative columns, which is
+/// a doctor failure.
 #[derive(Debug, Clone, Default)]
 pub struct StateStorageAudit {
     pub total_sessions: usize,
-    pub v16_rows: usize,
+    pub column_rows: usize,
     pub legacy_rows: usize,
-    pub mirror_mismatches: Vec<String>,
+    pub legacy_blob_rows: usize,
+    pub issues: Vec<String>,
 }
 
 #[cfg(unix)]
@@ -513,9 +504,9 @@ impl Persistence {
             None => None,
         };
 
-        // ADR-0047 v16 columns: the fields the loader used to recover from
-        // `state_json` get an authoritative home. `state_json` remains a
-        // dual-write compatibility mirror until v17.
+        // ADR-0047 v16/v17 columns: the fields the loader used to recover from
+        // `state_json` have an authoritative home. v17 stops writing the
+        // compatibility mirror; rewriting a legacy row clears its old blob.
         let dialogue_json = serde_json::to_string(&state.dialogue)
             .map_err(|e| PersistenceError::Serialization(e.to_string()))?;
         let last_turn_decision_json = serde_json::to_string(&state.last_turn_decision)
@@ -525,22 +516,18 @@ impl Persistence {
         let pack_set_fingerprint = state.semantic.pack_set_fingerprint.as_str();
         let provisional_atoms_json = serde_json::to_string(&state.semantic.provisional_atoms)
             .map_err(|e| PersistenceError::Serialization(e.to_string()))?;
-
-        let state_json = serde_json::to_string(state)
-            .map_err(|e| PersistenceError::Serialization(e.to_string()))?;
         let serialization_ms = SaveStateTimings::elapsed_ms(serialization_started);
 
         let transaction_started = Instant::now();
         let tx = self.conn.unchecked_transaction()?;
         let sqlite_transaction_begin_ms = SaveStateTimings::elapsed_ms(transaction_started);
 
-        // Legacy monolithic row: kept for backward compatibility until v7 migration.
         let first_write_started = Instant::now();
         tx.execute(
-            "INSERT INTO runtime_sessions (id, state_json, last_active, turn_count, dialogue_json, last_turn_decision_json, governance_log_json)
-             VALUES (?1, ?2, datetime('now'), ?3, ?4, ?5, ?6)
+            "INSERT INTO runtime_sessions (id, last_active, turn_count, dialogue_json, last_turn_decision_json, governance_log_json)
+             VALUES (?1, datetime('now'), ?2, ?3, ?4, ?5)
              ON CONFLICT(id) DO UPDATE SET
-                state_json=excluded.state_json,
+                state_json=NULL,
                 last_active=datetime('now'),
                 turn_count=excluded.turn_count,
                 dialogue_json=excluded.dialogue_json,
@@ -548,7 +535,6 @@ impl Persistence {
                 governance_log_json=excluded.governance_log_json",
             params![
                 session_id,
-                state_json,
                 state.dialogue.turn_count as i64,
                 dialogue_json,
                 last_turn_decision_json,
@@ -700,22 +686,27 @@ impl Persistence {
                 || pack_set_fingerprint.is_none()
                 || provisional_atoms_json.is_none();
             let legacy = if needs_legacy {
-                let state_json: String = conn.query_row(
+                let state_json: Option<String> = conn.query_row(
                     "SELECT state_json FROM runtime_sessions WHERE id = ?1",
                     params![session_id],
                     |row| row.get(0),
                 )?;
-                Some(
-                    serde_json::from_str::<SystemState>(&state_json)
-                        .map_err(|e| PersistenceError::Serialization(e.to_string()))?,
-                )
+                match state_json {
+                    Some(state_json) => Some(
+                        serde_json::from_str::<SystemState>(&state_json)
+                            .map_err(|e| PersistenceError::Serialization(e.to_string()))?,
+                    ),
+                    None => None,
+                }
             } else {
                 None
             };
             let legacy = legacy.as_ref();
             let missing_legacy = || {
                 PersistenceError::InvalidState(
-                    "v16 column is NULL and the legacy state_json fallback is unavailable".into(),
+                    "authoritative split column is NULL and the legacy state_json fallback is \
+                     unavailable"
+                        .into(),
                 )
             };
 
@@ -863,17 +854,16 @@ impl Persistence {
             return Ok(Some(state));
         }
 
-        // Legacy fallback.
+        // Legacy fallback: rows that predate the normalized split tables.
         let mut stmt =
             conn.prepare_cached("SELECT state_json FROM runtime_sessions WHERE id = ?1")?;
 
-        let result = stmt.query_row(params![session_id], |row| {
-            let json: String = row.get(0)?;
-            Ok(json)
-        });
+        let result: Option<Option<String>> = stmt
+            .query_row(params![session_id], |row| row.get(0))
+            .optional()?;
 
         match result {
-            Ok(json) => {
+            Some(Some(json)) => {
                 let mut state: SystemState = serde_json::from_str(&json)
                     .map_err(|e| PersistenceError::Serialization(e.to_string()))?;
                 // The row key is authoritative for legacy blobs. Rebuild
@@ -889,8 +879,10 @@ impl Persistence {
                 }
                 Ok(Some(state))
             }
-            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
-            Err(e) => Err(PersistenceError::SQLite(e)),
+            Some(None) => Err(PersistenceError::InvalidState(format!(
+                "session '{session_id}' has neither normalized rows nor a legacy state_json blob"
+            ))),
+            None => Ok(None),
         }
     }
 
@@ -1401,10 +1393,12 @@ impl Persistence {
 
     /// Audit the ADR-0047 state-storage split without mutating state.
     ///
-    /// Fully migrated v16 rows keep their authoritative fields in the split
-    /// columns; this audit only parses the legacy `state_json` mirror to check
-    /// that the compatibility copy still agrees. Legacy rows are counted, not
-    /// rejected: they keep working through the lazy fallback until rewritten.
+    /// Schema v17 stops writing `state_json`. Fully migrated rows are counted
+    /// as `column_rows`; rows missing at least one split column still rely on
+    /// the lazy fallback and are counted as `legacy_rows`. Any non-NULL
+    /// `state_json` left over from v15/v16 is counted in `legacy_blob_rows`
+    /// until the row is rewritten. Malformed or inconsistent authoritative
+    /// columns are reported in `issues`.
     pub fn state_storage_audit(&self) -> Result<StateStorageAudit, PersistenceError> {
         let mut audit = StateStorageAudit::default();
         let mut statement = self.conn.prepare(
@@ -1418,7 +1412,7 @@ impl Persistence {
         let rows = statement.query_map([], |row| {
             Ok((
                 row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
+                row.get::<_, Option<String>>(1)?,
                 row.get::<_, i64>(2)?,
                 row.get::<_, Option<String>>(3)?,
                 row.get::<_, Option<String>>(4)?,
@@ -1439,15 +1433,18 @@ impl Persistence {
                 provisional_atoms_json,
             ) = row?;
             audit.total_sessions += 1;
-            let fully_v16 = dialogue_json.is_some()
+            let fully_columns = dialogue_json.is_some()
                 && last_turn_decision_json.is_some()
                 && governance_log_json.is_some()
                 && pack_set_fingerprint.is_some()
                 && provisional_atoms_json.is_some();
-            if fully_v16 {
-                audit.v16_rows += 1;
+            if fully_columns {
+                audit.column_rows += 1;
             } else {
                 audit.legacy_rows += 1;
+            }
+            if state_json.is_some() {
+                audit.legacy_blob_rows += 1;
             }
 
             let mut issues = Vec::new();
@@ -1460,8 +1457,8 @@ impl Persistence {
                     None
                 }
             };
-            let parsed_dialogue = match dialogue_json.as_deref() {
-                Some(json) => match serde_json::from_str::<DialogueState>(json) {
+            if let Some(json) = dialogue_json.as_deref() {
+                match serde_json::from_str::<DialogueState>(json) {
                     Ok(dialogue) => {
                         if let Some(turn_count) = turn_count_usize {
                             if dialogue.turn_count != turn_count {
@@ -1472,107 +1469,32 @@ impl Persistence {
                                 ));
                             }
                         }
-                        Some(dialogue)
                     }
-                    Err(error) => {
-                        issues.push(format!("dialogue_json is malformed: {error}"));
-                        None
-                    }
-                },
-                None => None,
-            };
-            let parsed_decision = match last_turn_decision_json.as_deref() {
-                Some(json) => match serde_json::from_str::<Option<TurnDecision>>(json) {
-                    Ok(value) => Some(value),
-                    Err(error) => {
-                        issues.push(format!("last_turn_decision_json is malformed: {error}"));
-                        None
-                    }
-                },
-                None => None,
-            };
-            let parsed_governance = match governance_log_json.as_deref() {
-                Some(json) => match serde_json::from_str::<GovernanceLog>(json) {
-                    Ok(value) => Some(value),
-                    Err(error) => {
-                        issues.push(format!("governance_log_json is malformed: {error}"));
-                        None
-                    }
-                },
-                None => None,
-            };
-            let parsed_provisional = match provisional_atoms_json.as_deref() {
-                Some(json) => {
-                    match serde_json::from_str::<
-                        BTreeMap<String, qxfx0_types::atom::AtomProvisionalMeta>,
-                    >(json)
-                    {
-                        Ok(value) => Some(value),
-                        Err(error) => {
-                            issues.push(format!("provisional_atoms_json is malformed: {error}"));
-                            None
-                        }
-                    }
+                    Err(error) => issues.push(format!("dialogue_json is malformed: {error}")),
                 }
-                None => None,
-            };
-
-            if fully_v16 {
-                match serde_json::from_str::<SystemState>(&state_json) {
-                    Ok(mirror) => {
-                        if let Some(dialogue) = &parsed_dialogue {
-                            if !same_json_value(&mirror.dialogue, dialogue)? {
-                                issues.push(
-                                    "state_json mirror dialogue differs from dialogue_json".into(),
-                                );
-                            }
-                        }
-                        if let Some(decision) = &parsed_decision {
-                            if !same_json_value(&mirror.last_turn_decision, decision)? {
-                                issues.push(
-                                    "state_json mirror last_turn_decision differs from \
-                                     last_turn_decision_json"
-                                        .into(),
-                                );
-                            }
-                        }
-                        if let Some(governance) = &parsed_governance {
-                            if !same_json_value(&mirror.governance_log, governance)? {
-                                issues.push(
-                                    "state_json mirror governance_log differs from \
-                                     governance_log_json"
-                                        .into(),
-                                );
-                            }
-                        }
-                        if let Some(fingerprint) = &pack_set_fingerprint {
-                            if &mirror.semantic.pack_set_fingerprint != fingerprint {
-                                issues.push(
-                                    "state_json mirror pack_set_fingerprint differs from \
-                                     pack_set_fingerprint"
-                                        .into(),
-                                );
-                            }
-                        }
-                        if let Some(provisional) = &parsed_provisional {
-                            if !same_json_value(&mirror.semantic.provisional_atoms, provisional)? {
-                                issues.push(
-                                    "state_json mirror provisional_atoms differs from \
-                                     provisional_atoms_json"
-                                        .into(),
-                                );
-                            }
-                        }
-                    }
-                    Err(error) => issues.push(format!(
-                        "state_json compatibility mirror is malformed: {error}"
-                    )),
+            }
+            if let Some(json) = last_turn_decision_json.as_deref() {
+                if let Err(error) = serde_json::from_str::<Option<TurnDecision>>(json) {
+                    issues.push(format!("last_turn_decision_json is malformed: {error}"));
+                }
+            }
+            if let Some(json) = governance_log_json.as_deref() {
+                if let Err(error) = serde_json::from_str::<GovernanceLog>(json) {
+                    issues.push(format!("governance_log_json is malformed: {error}"));
+                }
+            }
+            if let Some(json) = provisional_atoms_json.as_deref() {
+                if let Err(error) = serde_json::from_str::<
+                    BTreeMap<String, qxfx0_types::atom::AtomProvisionalMeta>,
+                >(json)
+                {
+                    issues.push(format!("provisional_atoms_json is malformed: {error}"));
                 }
             }
 
             for issue in issues {
                 audit
-                    .mirror_mismatches
+                    .issues
                     .push(format!("session '{session_id}': {issue}"));
             }
         }
@@ -1798,7 +1720,7 @@ mod tests {
     }
 
     #[test]
-    fn schema_v9_to_current_is_additive_idempotent_and_null_defaults() {
+    fn schema_v9_to_current_is_additive_idempotent_and_null_defaults_v17() {
         let mut conn = Connection::open_in_memory().unwrap();
         conn.execute_batch(
             "PRAGMA foreign_keys=ON;
@@ -1848,6 +1770,24 @@ mod tests {
             )
             .unwrap();
         assert_eq!(before.as_bytes(), after.as_bytes());
+        let state_json_not_null: i64 = conn
+            .query_row(
+                "SELECT \"notnull\" FROM pragma_table_info('runtime_sessions') \
+                 WHERE name = 'state_json'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            state_json_not_null, 0,
+            "v17 must make the legacy state_json compatibility column nullable"
+        );
+        for table in ["session_graphs", "session_semantic"] {
+            let rows: i64 = conn
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(rows, 1, "v17 table rebuild must preserve {table} rows");
+        }
         let value: Option<String> = conn
             .query_row(
                 "SELECT thesis_state_json FROM session_semantic WHERE session_id=?1",
@@ -1888,7 +1828,7 @@ mod tests {
     }
 
     #[test]
-    fn v15_fixture_loads_via_fallback_and_backup_restore_upgrades_to_v16() {
+    fn v15_fixture_loads_via_fallback_and_backup_restore_upgrades_to_v17() {
         let directory = backup_test_directory("v15-v16");
         let source = directory.join("v15-source.db");
         let backup = directory.join("v15-backup.db");
@@ -1912,7 +1852,7 @@ mod tests {
         assert_eq!(backup_version, 15);
 
         let db = Persistence::open(source.to_str().unwrap()).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 16);
+        assert_eq!(db.schema_version().unwrap(), 17);
         let loaded = db.load_state(&state.session_id).unwrap().unwrap();
         assert_eq!(
             serde_json::to_value(&loaded).unwrap(),
@@ -1924,15 +1864,16 @@ mod tests {
         );
         let audit = db.state_storage_audit().unwrap();
         assert_eq!(
-            (audit.total_sessions, audit.v16_rows, audit.legacy_rows),
-            (1, 0, 1)
+            (
+                audit.total_sessions,
+                audit.column_rows,
+                audit.legacy_rows,
+                audit.legacy_blob_rows
+            ),
+            (1, 0, 1, 1)
         );
-        assert!(
-            audit.mirror_mismatches.is_empty(),
-            "{:?}",
-            audit.mirror_mismatches
-        );
-        let migrated_state_json: String = db
+        assert!(audit.issues.is_empty(), "{:?}", audit.issues);
+        let migrated_state_json: Option<String> = db
             .conn
             .query_row(
                 "SELECT state_json FROM runtime_sessions WHERE id = ?1",
@@ -1940,11 +1881,14 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(migrated_state_json, original_state_json);
+        assert_eq!(
+            migrated_state_json.as_deref(),
+            Some(original_state_json.as_str())
+        );
         drop(db);
 
         let restored = Persistence::open(backup.to_str().unwrap()).unwrap();
-        assert_eq!(restored.schema_version().unwrap(), 16);
+        assert_eq!(restored.schema_version().unwrap(), 17);
         let restored_state = restored.load_state(&state.session_id).unwrap().unwrap();
         assert_eq!(
             serde_json::to_value(&restored_state).unwrap(),
@@ -1955,21 +1899,115 @@ mod tests {
             .unwrap();
         let audit = restored.state_storage_audit().unwrap();
         assert_eq!(
-            (audit.v16_rows, audit.legacy_rows),
-            (1, 0),
-            "the first save after upgrade must populate the v16 columns"
+            (
+                audit.total_sessions,
+                audit.column_rows,
+                audit.legacy_rows,
+                audit.legacy_blob_rows
+            ),
+            (1, 1, 0, 0),
+            "the first save after upgrade must populate split columns and clear the blob"
         );
+        assert!(audit.issues.is_empty(), "{:?}", audit.issues);
+        let rewritten_blob: Option<String> = restored
+            .conn
+            .query_row(
+                "SELECT state_json FROM runtime_sessions WHERE id = ?1",
+                [state.session_id.as_str()],
+                |row| row.get(0),
+            )
+            .unwrap();
         assert!(
-            audit.mirror_mismatches.is_empty(),
-            "{:?}",
-            audit.mirror_mismatches
+            rewritten_blob.is_none(),
+            "v17 rewrite must clear the legacy state_json blob"
         );
         drop(restored);
         std::fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]
-    fn v16_round_trip_dual_write_columns_and_audit_are_consistent() {
+    fn v16_fixture_with_columns_and_mirror_upgrades_to_v17_and_clears_on_rewrite() {
+        let directory = backup_test_directory("v16-v17");
+        let path = directory.join("v16.db");
+        let state = rich_v16_state("v16-session");
+        create_v15_database(&path, &state);
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "ALTER TABLE runtime_sessions ADD COLUMN dialogue_json TEXT;
+                 ALTER TABLE runtime_sessions ADD COLUMN last_turn_decision_json TEXT;
+                 ALTER TABLE runtime_sessions ADD COLUMN governance_log_json TEXT;
+                 ALTER TABLE session_semantic ADD COLUMN pack_set_fingerprint TEXT;
+                 ALTER TABLE session_semantic ADD COLUMN provisional_atoms_json TEXT;
+                 PRAGMA user_version = 16;",
+            )
+            .unwrap();
+            conn.execute(
+                "UPDATE runtime_sessions
+                 SET dialogue_json = ?1, last_turn_decision_json = ?2, governance_log_json = ?3
+                 WHERE id = ?4",
+                params![
+                    serde_json::to_string(&state.dialogue).unwrap(),
+                    serde_json::to_string(&state.last_turn_decision).unwrap(),
+                    serde_json::to_string(&state.governance_log).unwrap(),
+                    state.session_id.as_str(),
+                ],
+            )
+            .unwrap();
+            conn.execute(
+                "UPDATE session_semantic
+                 SET pack_set_fingerprint = ?1, provisional_atoms_json = ?2
+                 WHERE session_id = ?3",
+                params![
+                    state.semantic.pack_set_fingerprint.as_str(),
+                    serde_json::to_string(&state.semantic.provisional_atoms).unwrap(),
+                    state.session_id.as_str(),
+                ],
+            )
+            .unwrap();
+        }
+
+        let db = Persistence::open(path.to_str().unwrap()).unwrap();
+        assert_eq!(db.schema_version().unwrap(), 17);
+        let loaded = db.load_state(&state.session_id).unwrap().unwrap();
+        assert_eq!(
+            serde_json::to_value(&loaded).unwrap(),
+            serde_json::to_value(&state).unwrap()
+        );
+        let audit = db.state_storage_audit().unwrap();
+        assert_eq!(
+            (
+                audit.total_sessions,
+                audit.column_rows,
+                audit.legacy_rows,
+                audit.legacy_blob_rows
+            ),
+            (1, 1, 0, 1)
+        );
+        assert!(audit.issues.is_empty(), "{:?}", audit.issues);
+
+        db.save_state(&state.session_id, &loaded).unwrap();
+        let rewritten_blob: Option<String> = db
+            .conn
+            .query_row(
+                "SELECT state_json FROM runtime_sessions WHERE id = ?1",
+                [state.session_id.as_str()],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(rewritten_blob.is_none());
+        let audit = db.state_storage_audit().unwrap();
+        assert_eq!(
+            (audit.column_rows, audit.legacy_rows, audit.legacy_blob_rows),
+            (1, 0, 0)
+        );
+        assert!(audit.issues.is_empty(), "{:?}", audit.issues);
+        drop(db);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn v17_round_trip_writes_split_columns_without_legacy_mirror() {
         let db = Persistence::open_memory().unwrap();
         let state = rich_v16_state("v16-roundtrip");
         db.save_state(&state.session_id, &state).unwrap();
@@ -2029,7 +2067,7 @@ mod tests {
             serde_json::to_value(&state.semantic.provisional_atoms).unwrap()
         );
 
-        let state_json: String = db
+        let state_json: Option<String> = db
             .conn
             .query_row(
                 "SELECT state_json FROM runtime_sessions WHERE id = ?1",
@@ -2037,26 +2075,26 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        let mirror: SystemState = serde_json::from_str(&state_json).unwrap();
-        assert_eq!(
-            serde_json::to_value(&mirror).unwrap(),
-            serde_json::to_value(&state).unwrap()
+        assert!(
+            state_json.is_none(),
+            "v17 save_state must not write the compatibility mirror"
         );
 
         let audit = db.state_storage_audit().unwrap();
         assert_eq!(
-            (audit.total_sessions, audit.v16_rows, audit.legacy_rows),
-            (1, 1, 0)
+            (
+                audit.total_sessions,
+                audit.column_rows,
+                audit.legacy_rows,
+                audit.legacy_blob_rows
+            ),
+            (1, 1, 0, 0)
         );
-        assert!(
-            audit.mirror_mismatches.is_empty(),
-            "{:?}",
-            audit.mirror_mismatches
-        );
+        assert!(audit.issues.is_empty(), "{:?}", audit.issues);
     }
 
     #[test]
-    fn v16_happy_path_load_skips_corrupt_state_json_mirror_but_audit_reports_it() {
+    fn v17_load_ignores_leftover_corrupt_state_json_and_rewrite_clears_it() {
         let db = Persistence::open_memory().unwrap();
         let state = rich_v16_state("v16-ignored-mirror");
         db.save_state(&state.session_id, &state).unwrap();
@@ -2073,18 +2111,32 @@ mod tests {
             serde_json::to_value(&state).unwrap()
         );
         let audit = db.state_storage_audit().unwrap();
-        assert_eq!((audit.v16_rows, audit.legacy_rows), (1, 0));
         assert_eq!(
-            audit.mirror_mismatches.len(),
-            1,
-            "{:?}",
-            audit.mirror_mismatches
+            (audit.column_rows, audit.legacy_rows, audit.legacy_blob_rows),
+            (1, 0, 1)
         );
-        assert!(audit.mirror_mismatches[0].contains("compatibility mirror is malformed"));
+        assert!(
+            audit.issues.is_empty(),
+            "obsolete leftover mirror must not fail the v17 audit: {:?}",
+            audit.issues
+        );
+
+        db.save_state(&state.session_id, &loaded).unwrap();
+        let after: Option<String> = db
+            .conn
+            .query_row(
+                "SELECT state_json FROM runtime_sessions WHERE id = ?1",
+                [state.session_id.as_str()],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(after.is_none());
+        let audit = db.state_storage_audit().unwrap();
+        assert_eq!(audit.legacy_blob_rows, 0);
     }
 
     #[test]
-    fn v16_audit_reports_mirror_drift_without_affecting_load() {
+    fn v17_stale_legacy_blob_does_not_override_columns_and_rewrite_clears_it() {
         let db = Persistence::open_memory().unwrap();
         let state = rich_v16_state("v16-mirror-drift");
         db.save_state(&state.session_id, &state).unwrap();
@@ -2108,24 +2160,24 @@ mod tests {
             state.semantic.provisional_atoms
         );
         let audit = db.state_storage_audit().unwrap();
-        assert_eq!(
-            audit.mirror_mismatches.len(),
-            2,
-            "{:?}",
-            audit.mirror_mismatches
-        );
-        assert!(audit
-            .mirror_mismatches
-            .iter()
-            .any(|issue| issue.contains("mirror dialogue differs")));
-        assert!(audit
-            .mirror_mismatches
-            .iter()
-            .any(|issue| issue.contains("mirror provisional_atoms differs")));
+        assert_eq!(audit.legacy_blob_rows, 1);
+        assert!(audit.issues.is_empty(), "{:?}", audit.issues);
+
+        db.save_state(&state.session_id, &loaded).unwrap();
+        let after: Option<String> = db
+            .conn
+            .query_row(
+                "SELECT state_json FROM runtime_sessions WHERE id = ?1",
+                [state.session_id.as_str()],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(after.is_none());
+        assert_eq!(db.state_storage_audit().unwrap().legacy_blob_rows, 0);
     }
 
     #[test]
-    fn v16_corrupt_new_columns_fail_closed() {
+    fn v17_corrupt_split_columns_fail_closed() {
         let db = Persistence::open_memory().unwrap();
         let state = rich_v16_state("v16-corrupt-column");
         for (table, column, id_column) in [
@@ -2162,7 +2214,7 @@ mod tests {
     }
 
     #[test]
-    fn v16_turn_count_column_is_authoritative_and_mismatch_fails() {
+    fn v17_turn_count_column_is_authoritative_and_mismatch_fails() {
         let db = Persistence::open_memory().unwrap();
         let state = rich_v16_state("v16-turn-count");
         db.save_state(&state.session_id, &state).unwrap();
@@ -2181,29 +2233,27 @@ mod tests {
             "{error}"
         );
         let audit = db.state_storage_audit().unwrap();
-        assert_eq!(
-            audit.mirror_mismatches.len(),
-            1,
-            "{:?}",
-            audit.mirror_mismatches
-        );
-        assert!(audit.mirror_mismatches[0].contains("turn_count"));
+        assert_eq!(audit.issues.len(), 1, "{:?}", audit.issues);
+        assert!(audit.issues[0].contains("turn_count"));
     }
 
     #[test]
-    fn v16_provisional_atoms_survive_reopen_without_state_json_mirror() {
-        let directory = backup_test_directory("v16-provisional");
+    fn v17_provisional_atoms_survive_reopen_without_legacy_blob() {
+        let directory = backup_test_directory("v17-provisional");
         let path = directory.join("state.db");
         let state = rich_v16_state("v16-provisional");
         {
             let db = Persistence::open(path.to_str().unwrap()).unwrap();
             db.save_state(&state.session_id, &state).unwrap();
-            db.conn
-                .execute(
-                    "UPDATE runtime_sessions SET state_json = '' WHERE id = ?1",
+            let state_json: Option<String> = db
+                .conn
+                .query_row(
+                    "SELECT state_json FROM runtime_sessions WHERE id = ?1",
                     params![state.session_id.as_str()],
+                    |row| row.get(0),
                 )
                 .unwrap();
+            assert!(state_json.is_none());
         }
         {
             let db = Persistence::open(path.to_str().unwrap()).unwrap();
@@ -2222,10 +2272,8 @@ mod tests {
             );
             assert_eq!(loaded.governance_log.len(), 1);
             let audit = db.state_storage_audit().unwrap();
-            assert!(audit
-                .mirror_mismatches
-                .iter()
-                .any(|issue| issue.contains("compatibility mirror is malformed")));
+            assert!(audit.issues.is_empty(), "{:?}", audit.issues);
+            assert_eq!(audit.legacy_blob_rows, 0);
         }
         std::fs::remove_dir_all(directory).unwrap();
     }
@@ -2885,10 +2933,22 @@ mod tests {
         db::migrations::apply_migrations(&mut conn).unwrap();
         let db = Persistence { conn };
 
-        assert_eq!(db.schema_version().unwrap(), 16);
+        assert_eq!(db.schema_version().unwrap(), 17);
         let loaded = db.load_state("legacy").unwrap().unwrap();
         assert_eq!(loaded.session_id, "legacy");
         assert_eq!(loaded.dialogue.turn_count, 2);
+        let started_at: String = db
+            .conn
+            .query_row(
+                "SELECT started_at FROM runtime_sessions WHERE id = 'legacy'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(
+            !started_at.is_empty(),
+            "v17 rebuild must preserve started_at"
+        );
         let legacy_versions: i64 = db
             .conn
             .query_row("SELECT COUNT(*) FROM schema_version", [], |row| row.get(0))
@@ -2984,7 +3044,7 @@ mod tests {
 
         {
             let db = Persistence::open(path.to_str().unwrap()).unwrap();
-            assert_eq!(db.schema_version().unwrap(), 16);
+            assert_eq!(db.schema_version().unwrap(), 17);
             let loaded = db.load_state("file-legacy").unwrap().unwrap();
             assert_eq!(loaded.dialogue.turn_count, 4);
             let legacy_versions: i64 = db

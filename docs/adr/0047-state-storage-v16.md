@@ -1,6 +1,6 @@
 # ADR-0047: State storage v16 — убрать дублирование `SystemState` в `state_json`
 
-- Status: accepted — schema v16 landed 2026-12-16; v17 mirror removal pending
+- Status: accepted — schema v16 landed 2026-12-16; v17 mirror removal landed 2026-12-16
 - Date: 2026-12-16
 - Relates to: ADR-0043 (U1/U2/U3), ADR-0045 (C1, `provisional_atoms`)
 
@@ -162,3 +162,24 @@ ALTER TABLE session_semantic ADD COLUMN provisional_atoms_json TEXT;
 - Не удалять `state_json` в v16: сначала compatibility window.
 - Не делать backfill «в лоб» на старте: это заблокирует большие БД.
 - Не смешивать миграцию с изменением `SystemState` или новыми полями.
+
+## Реализация v17 (2026-12-16)
+
+- Миграция v16 → v17 пересобирает `runtime_sessions`: `state_json` становится
+  nullable (`PRAGMA foreign_keys` отключается на время транзакции, дочерние
+  таблицы сохраняются, после пересборки проверяется `foreign_key_check`).
+  Историческая колонка `started_at`, если она есть, сохраняется.
+- `save_state` больше не сериализует и не пишет `state_json`; при обновлении
+  legacy-строки существующий blob очищается (`state_json = NULL`).
+- Полностью заполненные колонки загружаются без чтения `state_json`; строки
+  с отсутствующей колонкой по-прежнему используют ленивый fallback, а
+  повреждённый или отсутствующий fallback даёт fail-closed ошибку.
+- `state_storage_audit`/`doctor` ("State storage v17") сообщают
+  `column_rows`, `legacy_rows`, `legacy_blob_rows` (строки с оставшимся
+  non-NULL `state_json`) и проверяют только авторитетные колонки.
+- `state_json` физически удаляется в v18 после перезаписи всех сессий.
+  Откат v17 → v15 без бэкапа не поддерживается.
+- Замер на 30-ходовом diagnostic soak (`scripts/diagnostic-soak-1000.sh`):
+  `database_bytes` 950 272 → 561 152 байт (~41% меньше), в `runtime_sessions`
+  `state_json IS NULL` для всех новых строк, `turn_failures=0`,
+  `slow_turns=0`, `final_doctor_ok=1`.

@@ -27,7 +27,11 @@ use rusqlite::{Connection, Result};
 /// decision, governance log, pack fingerprint and provisional atoms get
 /// their own columns. `state_json` stays as a dual-write compatibility
 /// mirror until v17, but v16 loads never parse it for fully migrated rows.
-pub const CURRENT_SCHEMA_VERSION: i64 = 16;
+/// Version 17 removes that mirror (ADR-0047): `save_state` stops writing
+/// `state_json` and clears it when a legacy row is rewritten, while existing
+/// legacy blobs remain readable through the fallback. The compatibility
+/// column becomes nullable so new rows can omit it cleanly.
+pub const CURRENT_SCHEMA_VERSION: i64 = 17;
 
 /// Error type for schema compatibility failures.
 #[derive(Debug)]
@@ -37,6 +41,9 @@ pub enum MigrationError {
     /// older binary from silently loading a partially compatible state.
     NewerSchema(i64),
     Sqlite(rusqlite::Error),
+    /// A schema rebuild would leave foreign-key violations behind; fail
+    /// closed instead of committing a broken database.
+    Integrity(String),
 }
 
 impl std::fmt::Display for MigrationError {
@@ -49,6 +56,7 @@ impl std::fmt::Display for MigrationError {
                 CURRENT_SCHEMA_VERSION
             ),
             Self::Sqlite(error) => write!(formatter, "{error}"),
+            Self::Integrity(message) => write!(formatter, "migration integrity error: {message}"),
         }
     }
 }
@@ -64,7 +72,7 @@ impl From<rusqlite::Error> for MigrationError {
 const SCHEMA_V8: &str = r#"
 CREATE TABLE IF NOT EXISTS runtime_sessions (
     id TEXT PRIMARY KEY,
-    state_json TEXT NOT NULL,
+    state_json TEXT,
     last_active TEXT NOT NULL DEFAULT (datetime('now')),
     turn_count INTEGER NOT NULL DEFAULT 0,
     dialogue_json TEXT,
@@ -173,6 +181,69 @@ fn add_column_if_missing(
     Ok(())
 }
 
+fn table_exists(conn: &Connection, table: &str) -> Result<bool> {
+    let exists: i64 = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)",
+        [table],
+        |row| row.get(0),
+    )?;
+    Ok(exists != 0)
+}
+
+fn column_is_not_null(conn: &Connection, table: &str, column: &str) -> Result<bool> {
+    let mut statement = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let rows = statement.query_map([], |row| {
+        Ok((row.get::<_, String>(1)?, row.get::<_, i64>(3)?))
+    })?;
+    for row in rows {
+        let (name, not_null) = row?;
+        if name == column {
+            return Ok(not_null != 0);
+        }
+    }
+    Ok(false)
+}
+
+/// Rebuild `runtime_sessions` so the legacy compatibility column
+/// `state_json` is nullable. SQLite cannot drop a NOT NULL constraint in
+/// place; the rebuild keeps every column, copies rows verbatim and leaves
+/// historical `started_at` untouched when present.
+///
+/// Callers must disable `PRAGMA foreign_keys` outside the transaction so
+/// `DROP TABLE` cannot cascade through the child session tables.
+fn rebuild_runtime_sessions_nullable_state_json(
+    conn: &Connection,
+    has_started_at: bool,
+) -> Result<()> {
+    let started_at_column = if has_started_at { ", started_at" } else { "" };
+    let started_at_definition = if has_started_at {
+        ", started_at TEXT NOT NULL DEFAULT (datetime('now'))"
+    } else {
+        ""
+    };
+    conn.execute_batch(&format!(
+        "CREATE TABLE runtime_sessions_v17 (
+            id TEXT PRIMARY KEY,
+            state_json TEXT,
+            last_active TEXT NOT NULL DEFAULT (datetime('now')),
+            turn_count INTEGER NOT NULL DEFAULT 0,
+            dialogue_json TEXT,
+            last_turn_decision_json TEXT,
+            governance_log_json TEXT{started_at_definition}
+        );
+        INSERT INTO runtime_sessions_v17 (
+            id, state_json, last_active, turn_count,
+            dialogue_json, last_turn_decision_json, governance_log_json{started_at_column}
+        )
+        SELECT
+            id, state_json, last_active, turn_count,
+            dialogue_json, last_turn_decision_json, governance_log_json{started_at_column}
+        FROM runtime_sessions;
+        DROP TABLE runtime_sessions;
+        ALTER TABLE runtime_sessions_v17 RENAME TO runtime_sessions;"
+    ))
+}
+
 pub fn apply_migrations(conn: &mut Connection) -> Result<(), MigrationError> {
     let current_version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     if current_version > CURRENT_SCHEMA_VERSION {
@@ -182,24 +253,59 @@ pub fn apply_migrations(conn: &mut Connection) -> Result<(), MigrationError> {
         return Ok(());
     }
 
-    let tx = conn.transaction()?;
-    tx.execute_batch(SCHEMA_V8)?;
-    for (table, column, definition) in [
-        ("session_semantic", "stance_provenance_json", "TEXT"),
-        ("session_semantic", "perspective_json", "TEXT"),
-        ("session_semantic", "thesis_state_json", "TEXT"),
-        ("session_semantic", "essence_v2_json", "TEXT"),
-        ("session_semantic", "blanket_v2_json", "TEXT"),
-        // ADR-0047 / schema v16.
-        ("session_semantic", "pack_set_fingerprint", "TEXT"),
-        ("session_semantic", "provisional_atoms_json", "TEXT"),
-        ("runtime_sessions", "dialogue_json", "TEXT"),
-        ("runtime_sessions", "last_turn_decision_json", "TEXT"),
-        ("runtime_sessions", "governance_log_json", "TEXT"),
-    ] {
-        add_column_if_missing(&tx, table, column, definition)?;
+    let runtime_exists = table_exists(conn, "runtime_sessions")?;
+    let has_started_at = runtime_exists && has_column(conn, "runtime_sessions", "started_at")?;
+    let needs_v17_rebuild = current_version < 17
+        && runtime_exists
+        && column_is_not_null(conn, "runtime_sessions", "state_json")?;
+    let foreign_keys_enabled =
+        conn.query_row("PRAGMA foreign_keys", [], |row| row.get::<_, i64>(0))? != 0;
+    if needs_v17_rebuild && foreign_keys_enabled {
+        conn.pragma_update(None, "foreign_keys", "OFF")?;
     }
-    tx.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)?;
-    tx.commit()?;
+
+    let outcome = (|| -> Result<(), MigrationError> {
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA_V8)?;
+        for (table, column, definition) in [
+            ("session_semantic", "stance_provenance_json", "TEXT"),
+            ("session_semantic", "perspective_json", "TEXT"),
+            ("session_semantic", "thesis_state_json", "TEXT"),
+            ("session_semantic", "essence_v2_json", "TEXT"),
+            ("session_semantic", "blanket_v2_json", "TEXT"),
+            // ADR-0047 / schema v16.
+            ("session_semantic", "pack_set_fingerprint", "TEXT"),
+            ("session_semantic", "provisional_atoms_json", "TEXT"),
+            ("runtime_sessions", "dialogue_json", "TEXT"),
+            ("runtime_sessions", "last_turn_decision_json", "TEXT"),
+            ("runtime_sessions", "governance_log_json", "TEXT"),
+        ] {
+            add_column_if_missing(&tx, table, column, definition)?;
+        }
+        if needs_v17_rebuild {
+            rebuild_runtime_sessions_nullable_state_json(&tx, has_started_at)?;
+            let foreign_key_violations: i64 =
+                tx.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |row| {
+                    row.get(0)
+                })?;
+            if foreign_key_violations != 0 {
+                return Err(MigrationError::Integrity(format!(
+                    "v17 runtime_sessions rebuild left {foreign_key_violations} foreign-key violations"
+                )));
+            }
+        }
+        tx.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)?;
+        tx.commit()?;
+        Ok(())
+    })();
+
+    let restore_result = if needs_v17_rebuild && foreign_keys_enabled {
+        conn.pragma_update(None, "foreign_keys", "ON")
+            .map_err(MigrationError::from)
+    } else {
+        Ok(())
+    };
+    outcome?;
+    restore_result?;
     Ok(())
 }

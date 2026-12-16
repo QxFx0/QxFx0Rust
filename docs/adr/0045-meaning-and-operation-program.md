@@ -90,7 +90,8 @@ pack-источники → pack-гейты (census/parse) → документ�
 `provisional_atoms` из `session_semantic.provisional_atoms_json`
 (v16, ADR-0047; до v16 — fallback из `state_json`, исправивший потерю
 счётчиков между отдельными CLI-процессами). В v17 compatibility mirror
-`state_json` снимается.
+`state_json` снят: новые сохранения его не пишут, legacy-строки
+переписываются с очисткой blob.
 
 ### C2. Снятие V1-пинов
 Только явным решением с ценой: смерть B2-сравнения и V1-бейзлайна
