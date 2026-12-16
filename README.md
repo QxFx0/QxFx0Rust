@@ -432,7 +432,15 @@ cargo llvm-cov --locked --workspace --all-targets --lcov --output-path coverage/
 cargo llvm-cov --locked report --text > coverage/summary.txt
 cargo build --locked --workspace --release
 target/release/qxfx0 --db /tmp/qxfx0-doctor.db doctor
+python3 scripts/check_quality_gates.py --binary target/release/qxfx0
 ```
+
+`scripts/check_quality_gates.py` is a permanent release gate against the
+release binary: it requires every audited topic to render uniquely with zero
+repeated sentences, and verifies schema v17 storage (`state_json` is NULL for
+new rows, leftover legacy blobs are reported by `doctor` and cleared on
+rewrite). CI also runs the crisis precision/recall corpus gate and the seeded
+dialogue replay gate explicitly.
 
 The release gate also runs all six ResponsePlan V2 contract gates, verifies
 the explicit authority trace path and executes the positive/negative

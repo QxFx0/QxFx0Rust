@@ -95,6 +95,18 @@ jobs:
       - name: Run production health check
         run: target/release/qxfx0 --db "$RUNNER_TEMP/qxfx0-doctor.db" doctor
 
+      - name: Run release quality gates
+        run: python3 scripts/check_quality_gates.py --binary target/release/qxfx0
+
+      - name: Run crisis corpus gate
+        run: cargo test --locked -p qxfx0-guard --test crisis_corpus
+
+      - name: Run seeded dialogue replay gate
+        run: >-
+          cargo test --locked -p qxfx0-pipeline --test robustness
+          seeded_dialogue_sequence_replays_deterministically_and_stays_valid
+          -- --exact
+
       - name: Run cadence smoke soak
         env:
           QXFX0_BIN: ${{ github.workspace }}/target/release/qxfx0
