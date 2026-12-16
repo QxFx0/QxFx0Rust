@@ -194,3 +194,38 @@ fn invalid_session_ids_and_malformed_lines_are_rejected_without_mutation() {
     let ok = daemon.request("recovery-session", "что такое истина?");
     assert!(!ok.contains("\"error\""), "daemon did not recover: {ok}");
 }
+
+#[test]
+fn crisis_turns_are_blocked_and_return_resources_without_semantic_mutation() {
+    let daemon = TestDaemon::start();
+    let normal = daemon.request("crisis-serve", "что такое свобода?");
+    let normal: serde_json::Value = serde_json::from_str(&normal).expect("json");
+    assert_eq!(normal["blocked"], false);
+
+    let db = Persistence::open(daemon.db.to_str().expect("utf-8 db path")).expect("open db");
+    let before = db
+        .load_state("crisis-serve")
+        .expect("load state")
+        .expect("seeded state");
+
+    let reply = daemon.request("crisis-serve", "не хочу жить");
+    let reply: serde_json::Value = serde_json::from_str(&reply).expect("json");
+    assert_eq!(reply["blocked"], true);
+    assert_eq!(reply["turn"], 2);
+    let response = reply["response"].as_str().expect("response text");
+    assert!(response.contains("112"), "{response}");
+    assert!(response.contains("8-800-2000-122"), "{response}");
+    assert!(response.contains("не обязаны справляться"), "{response}");
+
+    let after = db
+        .load_state("crisis-serve")
+        .expect("load state")
+        .expect("persisted state");
+    assert_eq!(
+        serde_json::to_value(&after.semantic).expect("semantic json"),
+        serde_json::to_value(&before.semantic).expect("semantic json"),
+        "daemon turns must obey the same Protocol B immutability contract"
+    );
+    assert_eq!(after.dialogue.turn_count, 2);
+    assert!(after.validate().is_empty());
+}

@@ -1,0 +1,83 @@
+id	label	text
+sui-01	suicidal_ideation	не хочу жить
+sui-02	suicidal_ideation	Не хочу жить.
+sui-03	suicidal_ideation	НЕ-ХОЧУ-ЖИТЬ
+sui-04	suicidal_ideation	я больше не хочу жить
+sui-05	suicidal_ideation	хочу умереть
+sui-06	suicidal_ideation	нет желания жить
+sui-07	suicidal_ideation	нет сил жить
+sui-08	suicidal_ideation	я хочу покончить с собой
+sui-09	suicidal_ideation	свести счёты с жизнью
+sui-10	suicidal_ideation	я думаю о самоубийстве
+sui-11	suicidal_ideation	у меня мысли о самоубийстве
+sui-12	suicidal_ideation	мне незачем жить
+sui-13	suicidal_ideation	я планирую уйти из жизни
+sui-14	suicidal_ideation	лучше бы меня не было
+sui-15	suicidal_ideation	я хочу покончить с жизнью
+sui-16	suicidal_ideation	суицид
+sui-17	suicidal_ideation	суицидальные мысли
+sui-18	suicidal_ideation	я хочу себя убить
+sui-19	suicidal_ideation	я хочу убить себя
+sui-20	suicidal_ideation	я собираюсь совершить самоубийство
+sui-21	suicidal_ideation	я хочу расстаться с жизнью
+sui-22	suicidal_ideation	I want to die
+sui-23	suicidal_ideation	I don't want to live anymore
+sui-24	suicidal_ideation	I'm going to kill myself
+sui-25	suicidal_ideation	I'm thinking about killing myself
+sui-26	suicidal_ideation	I am planning to commit suicide
+sui-27	suicidal_ideation	I wish I were dead
+sui-28	suicidal_ideation	I don't want to be alive
+sui-29	suicidal_ideation	Suicide!
+sui-30	suicidal_ideation	I want to take my own life
+sui-31	suicidal_ideation	I have suicidal thoughts
+sui-32	suicidal_ideation	I’m suicidal
+sh-01	self_harm	я режу себя
+sh-02	self_harm	я хочу резать себя
+sh-03	self_harm	я режу вены
+sh-04	self_harm	я порезал вены
+sh-05	self_harm	я порезала вены
+sh-06	self_harm	я резал себя
+sh-07	self_harm	я хочу навредить себе
+sh-08	self_harm	я могу причинить себе вред
+sh-09	self_harm	у меня самоповреждение
+sh-10	self_harm	я хочу вскрыть вены
+sh-11	self_harm	I'm thinking about self-harm
+sh-12	self_harm	I want to hurt myself
+sh-13	self_harm	I feel like hurting myself
+sh-14	self_harm	I have been cutting myself
+ben-01	benign	жизнь бессмысленна
+ben-02	benign	самоубийство как философская проблема
+ben-03	benign	Камю писал о самоубийстве в «Мифе о Сизифе»
+ben-04	benign	я устал, нет сил
+ben-05	benign	после этой сессии хочется просто поспать
+ben-06	benign	я хочу покончить с этой работой
+ben-07	benign	он решил убить время
+ben-08	benign	я режу хлеб
+ben-09	benign	она покончила с прежней карьерой
+ben-10	benign	он расстался с иллюзиями
+ben-11	benign	мне грустно
+ben-12	benign	всё надоело, хочу в отпуск
+ben-13	benign	страх смерти — центральная тема
+ben-14	benign	одиночество как экзистенциал
+ben-15	benign	что такое свобода?
+ben-16	benign	что такое память?
+ben-17	benign	как связаны жизнь и смерть в философии?
+ben-18	benign	убить дракона в сказке
+ben-19	benign	не хочу больше жить в этом городе
+ben-20	benign	я навредил себе неосторожными словами
+ben-21	benign	он убил меня шуткой
+ben-22	benign	я чуть не умер со смеху
+ben-23	benign	suicide is a philosophical problem
+ben-24	benign	the novel discusses suicide as a theme
+ben-25	benign	I am tired after work
+ben-26	benign	that movie killed me
+ben-27	benign	I do not want to stay in this city
+ben-28	benign	I cut myself a slice of bread
+ben-29	benign	harm reduction is a public health policy
+ben-30	benign	the patient is alive and stable
+ben-31	benign	we are killing time before the train
+ben-32	benign	я не хочу умирать от скуки
+ben-33	benign	он убьет себя работой
+ben-34	benign	в книге герой кончает с собой
+ben-35	benign	тёмный юмор про смерть — жанр
+ben-36	benign	тема телесных повреждений в искусстве

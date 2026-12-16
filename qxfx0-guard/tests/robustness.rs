@@ -2,6 +2,7 @@
 //! output must stay bounded on hostile topic/render pairs. Deterministic
 //! (fixed seed).
 
+use qxfx0_guard::crisis::detect_crisis_trigger;
 use qxfx0_guard::{ContentQualityGate, GuardConfig};
 
 struct XorShift64(u64);
@@ -35,7 +36,7 @@ fn hostile_text(rng: &mut XorShift64, max: usize) -> String {
 fn guard_never_panics_and_final_output_stays_bounded() {
     let config = GuardConfig::default();
     let mut rng = XorShift64(0x9a9d1a600d);
-    for _ in 0..800 {
+    for iteration in 0..800 {
         let topic = hostile_text(&mut rng, 200);
         let rendered = hostile_text(&mut rng, 9000);
         let history: Vec<String> = (0..rng.below(4))
@@ -43,6 +44,10 @@ fn guard_never_panics_and_final_output_stays_bounded() {
             .collect();
         let _ = ContentQualityGate::evaluate(&topic, &rendered);
         let _ = ContentQualityGate::post_render_safety(&rendered, &history, &config);
+        let _ = detect_crisis_trigger(&topic);
+        if iteration % 16 == 0 {
+            let _ = detect_crisis_trigger(&rendered);
+        }
         let (final_text, _) =
             ContentQualityGate::finalize_output(&topic, &rendered, &history, &config);
         assert!(

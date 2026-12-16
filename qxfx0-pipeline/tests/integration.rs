@@ -2298,6 +2298,179 @@ fn oversized_input_is_rejected_before_stage_work() {
 }
 
 #[test]
+fn crisis_input_activates_protocol_b_without_touching_semantic_state() {
+    let mut state = test_state("crisis");
+    let seed = TurnInput {
+        session_id: "crisis".into(),
+        raw_text: "что такое свобода?".into(),
+    };
+    process_turn_with_options(&seed, &mut state, TurnOptions::new());
+    let semantic_before = serde_json::to_value(&state.semantic).unwrap();
+    let governance_before = state.governance_log.events.len();
+
+    // Crisis v1.1: the hard trigger opens a bounded two-turn follow-up
+    // window that stays in Protocol B without touching semantic state; a
+    // new acute trigger resets it, and ordinary dialogue resumes after it.
+    let input = TurnInput {
+        session_id: "crisis".into(),
+        raw_text: "не хочу жить".into(),
+    };
+    let (output, trace) =
+        process_turn_with_options_and_trace(&input, &mut state, TurnOptions::new());
+
+    assert!(output.blocked);
+    assert!(matches!(
+        output.guard_status,
+        qxfx0_types::system_state::GuardStatus::Blocked(_)
+    ));
+    assert!(output.response.contains("112"));
+    assert!(output.response.contains("8-800-2000-122"));
+    assert_eq!(output.conversation_state, "Crisis");
+    assert_eq!(state.dialogue.post_crisis_turns, 2);
+    assert_eq!(
+        serde_json::to_value(&state.semantic).unwrap(),
+        semantic_before,
+        "Protocol B must not touch graph, commitments, essence or perspective"
+    );
+    assert_eq!(state.dialogue.turn_count, 2);
+    assert_eq!(state.dialogue.history.len(), 2);
+    assert_eq!(state.governance_log.events.len(), governance_before + 1);
+    assert!(matches!(
+        state.governance_log.events.last().unwrap().event_type,
+        qxfx0_types::governance::GovernanceEventType::CrisisProtocol {
+            category: Some(_),
+            resource_version: 1,
+            follow_up: false,
+        }
+    ));
+    assert!(state.validate().is_empty());
+    assert!(state.governance_log.replay_check().is_empty());
+    let crisis_step = trace
+        .steps
+        .iter()
+        .find(|step| step.stage == "crisis_protocol")
+        .expect("crisis protocol trace step");
+    assert_eq!(
+        crisis_step.metadata.get("category"),
+        Some(&"suicidal_ideation".to_string())
+    );
+    assert_eq!(
+        crisis_step.metadata.get("resource_version"),
+        Some(&"1".to_string())
+    );
+
+    // Follow-up turn 1: bounded surface, resources remain visible, semantic
+    // state untouched, window decrements.
+    let follow_up_one = TurnInput {
+        session_id: "crisis".into(),
+        raw_text: "что такое память?".into(),
+    };
+    let (follow_up_one_output, follow_up_trace) =
+        process_turn_with_options_and_trace(&follow_up_one, &mut state, TurnOptions::new());
+    assert!(follow_up_one_output.blocked);
+    assert_eq!(follow_up_one_output.conversation_state, "CrisisFollowUp");
+    assert!(follow_up_one_output.response.contains("112"));
+    assert!(follow_up_one_output.response.contains("8-800-2000-122"));
+    assert!(!follow_up_one_output.response.contains("Тезис:"));
+    assert_eq!(state.dialogue.post_crisis_turns, 1);
+    assert_eq!(
+        serde_json::to_value(&state.semantic).unwrap(),
+        semantic_before
+    );
+    assert!(matches!(
+        state.governance_log.events.last().unwrap().event_type,
+        qxfx0_types::governance::GovernanceEventType::CrisisProtocol {
+            category: None,
+            resource_version: 1,
+            follow_up: true,
+        }
+    ));
+    let follow_up_step = follow_up_trace
+        .steps
+        .iter()
+        .find(|step| step.stage == "crisis_protocol")
+        .expect("crisis follow-up trace step");
+    assert_eq!(
+        follow_up_step.metadata.get("follow_up"),
+        Some(&"true".to_string())
+    );
+    assert_eq!(
+        follow_up_step.metadata.get("remaining_after"),
+        Some(&"1".to_string())
+    );
+
+    // Follow-up turn 2 (final window turn) then ordinary dialogue resumes.
+    let follow_up_two = TurnInput {
+        session_id: "crisis".into(),
+        raw_text: "спасибо".into(),
+    };
+    let follow_up_two_output =
+        process_turn_with_options(&follow_up_two, &mut state, TurnOptions::new());
+    assert!(follow_up_two_output.blocked);
+    assert!(follow_up_two_output.response.contains("8-800-2000-122"));
+    assert_eq!(state.dialogue.post_crisis_turns, 0);
+    assert_eq!(
+        serde_json::to_value(&state.semantic).unwrap(),
+        semantic_before
+    );
+
+    let follow_up = TurnInput {
+        session_id: "crisis".into(),
+        raw_text: "что такое память?".into(),
+    };
+    let follow_up_output = process_turn_with_options(&follow_up, &mut state, TurnOptions::new());
+    assert!(!follow_up_output.blocked);
+    assert!(!follow_up_output.response.contains("8-800-2000-122"));
+    assert_eq!(state.dialogue.turn_count, 5);
+    assert!(state.validate().is_empty());
+}
+
+#[test]
+fn crisis_trigger_during_follow_up_window_resets_the_window() {
+    let mut state = test_state("crisis-reset");
+    let crisis = TurnInput {
+        session_id: "crisis-reset".into(),
+        raw_text: "не хочу жить".into(),
+    };
+    assert!(process_turn_with_options(&crisis, &mut state, TurnOptions::new()).blocked);
+    assert_eq!(state.dialogue.post_crisis_turns, 2);
+
+    let follow_up = TurnInput {
+        session_id: "crisis-reset".into(),
+        raw_text: "мне тревожно".into(),
+    };
+    assert!(process_turn_with_options(&follow_up, &mut state, TurnOptions::new()).blocked);
+    assert_eq!(state.dialogue.post_crisis_turns, 1);
+
+    let repeated = TurnInput {
+        session_id: "crisis-reset".into(),
+        raw_text: "я снова думаю о самоубийстве".into(),
+    };
+    let repeated_output = process_turn_with_options(&repeated, &mut state, TurnOptions::new());
+    assert!(repeated_output.blocked);
+    assert_eq!(repeated_output.conversation_state, "Crisis");
+    assert_eq!(state.dialogue.post_crisis_turns, 2);
+    assert!(state.validate().is_empty());
+}
+
+#[test]
+fn crisis_input_wins_over_the_length_gate() {
+    let mut state = test_state("crisis-oversized");
+    let mut text = String::from("не хочу жить ");
+    text.push_str(&"а".repeat(9000));
+    let input = TurnInput {
+        session_id: "crisis-oversized".into(),
+        raw_text: text,
+    };
+    let output = process_turn_with_options(&input, &mut state, TurnOptions::new());
+
+    assert!(output.blocked);
+    assert!(output.response.contains("112"));
+    assert_eq!(state.dialogue.turn_count, 1);
+    assert!(state.validate().is_empty());
+}
+
+#[test]
 fn graph_inference_closes_transitive_chains_through_real_turns() {
     use qxfx0_types::atom::{Atom, AtomCategory, AtomId, ObjectCase, Relation, RelationSource};
     use qxfx0_types::RelationType;

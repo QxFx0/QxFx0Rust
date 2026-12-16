@@ -199,6 +199,116 @@ fn oversized_input_blocked_output(state: &mut SystemState) -> TurnOutput {
     }
 }
 
+/// Protocol B: deterministic crisis surface. The turn advances and the
+/// governance log records the block, but no semantic state — graph,
+/// commitments, essence, perspective, provisional lexicon — is touched.
+fn crisis_protocol_output(
+    state: &mut SystemState,
+    trigger: qxfx0_guard::crisis::CrisisTrigger,
+) -> TurnOutput {
+    let turn = state.dialogue.turn_count + 1;
+    let reason = format!("кризисный протокол B: {}", trigger.category().as_str());
+    let guard_status = GuardStatus::Blocked(reason);
+    state.last_turn_decision = Some(TurnDecision {
+        family: CanonicalMoveFamily::CMRepair,
+        force: IllocutionaryForce::IFAssert,
+        guard_status: guard_status.clone(),
+        legitimacy: 0.0,
+    });
+    state
+        .governance_log
+        .append(qxfx0_types::governance::GovernanceEvent {
+            turn,
+            event_type: qxfx0_types::governance::GovernanceEventType::CrisisProtocol {
+                category: Some(trigger.category().as_str().to_string()),
+                resource_version: qxfx0_guard::crisis::CRISIS_RESOURCE_VERSION,
+                follow_up: false,
+            },
+            family: CanonicalMoveFamily::CMRepair,
+            guard_status: guard_status.clone(),
+            timestamp: format!("turn-{turn}"),
+        });
+    state.governance_log.trim(10_000);
+
+    let response = qxfx0_guard::crisis::render_crisis_surface();
+    state.dialogue.turn_count = turn;
+    state.dialogue.last_family = CanonicalMoveFamily::CMRepair;
+    // Crisis v1.1: the next bounded follow-up turns stay in Protocol B
+    // before ordinary dialogue resumes. A new acute trigger resets the window.
+    state.dialogue.post_crisis_turns = MAX_POST_CRISIS_TURNS;
+    state.dialogue.history.push(response.clone());
+    if state.dialogue.history.len() > 10_000 {
+        let excess = state.dialogue.history.len() - 10_000;
+        state.dialogue.history.drain(0..excess);
+    }
+
+    TurnOutput {
+        response,
+        family: CanonicalMoveFamily::CMRepair,
+        guard_status,
+        blocked: true,
+        commitment_engaged: false,
+        governance_events: state.governance_log.len(),
+        conatus_energy: 0.0,
+        path_depth: 0,
+        holistic_dominant: state.semantic.adjunction.holistic_dominant,
+        conversation_state: "Crisis".into(),
+    }
+}
+
+/// Protocol B post-crisis follow-up: bounded 1–2 turn safety window after a
+/// hard crisis trigger. `state.dialogue.post_crisis_turns` is decremented
+/// exactly once per turn, and no semantic state (graph, commitments, essence,
+/// perspective, provisional lexicon) is touched.
+fn crisis_followup_output(state: &mut SystemState) -> TurnOutput {
+    let remaining_before = state.dialogue.post_crisis_turns;
+    state.dialogue.post_crisis_turns = remaining_before.saturating_sub(1);
+    let turn = state.dialogue.turn_count + 1;
+    let guard_status = GuardStatus::Blocked("посткризисный протокол B: follow_up".into());
+    state.last_turn_decision = Some(TurnDecision {
+        family: CanonicalMoveFamily::CMRepair,
+        force: IllocutionaryForce::IFAssert,
+        guard_status: guard_status.clone(),
+        legitimacy: 0.0,
+    });
+    state
+        .governance_log
+        .append(qxfx0_types::governance::GovernanceEvent {
+            turn,
+            event_type: qxfx0_types::governance::GovernanceEventType::CrisisProtocol {
+                category: None,
+                resource_version: qxfx0_guard::crisis::CRISIS_RESOURCE_VERSION,
+                follow_up: true,
+            },
+            family: CanonicalMoveFamily::CMRepair,
+            guard_status: guard_status.clone(),
+            timestamp: format!("turn-{turn}"),
+        });
+    state.governance_log.trim(10_000);
+
+    let response = qxfx0_guard::crisis::render_crisis_followup(remaining_before);
+    state.dialogue.turn_count = turn;
+    state.dialogue.last_family = CanonicalMoveFamily::CMRepair;
+    state.dialogue.history.push(response.clone());
+    if state.dialogue.history.len() > 10_000 {
+        let excess = state.dialogue.history.len() - 10_000;
+        state.dialogue.history.drain(0..excess);
+    }
+
+    TurnOutput {
+        response,
+        family: CanonicalMoveFamily::CMRepair,
+        guard_status,
+        blocked: true,
+        commitment_engaged: false,
+        governance_events: state.governance_log.len(),
+        conatus_energy: 0.0,
+        path_depth: 0,
+        holistic_dominant: state.semantic.adjunction.holistic_dominant,
+        conversation_state: "CrisisFollowUp".into(),
+    }
+}
+
 fn session_invariant_output(state: &SystemState, reason: &str) -> TurnOutput {
     TurnOutput {
         response: "QxFx0: идентификатор сессии отклонён; состояние не изменено.".into(),
@@ -355,6 +465,47 @@ pub(crate) fn process_turn_internal(
     } else if state.session_id != input.session_id {
         return session_invariant_output(state, "session_id does not match loaded state");
     }
+    let state_violations = state.validate();
+    if !state_violations.is_empty() {
+        tracing::error!("state invariant violation: {}", state_violations.join("; "));
+        return session_invariant_output(state, "loaded state violates invariants");
+    }
+
+    // Protocol B is checked before the length gate: a crisis message must
+    // never be replaced by an "input too long" response.
+    if let Some(trigger) = qxfx0_guard::crisis::detect_crisis_trigger(&input.raw_text) {
+        let output = crisis_protocol_output(state, trigger);
+        if let Some(trace) = trace.as_deref_mut() {
+            let input_digest = execution_trace::calculate_stable_digest(&(
+                input.raw_text.as_str(),
+                trigger.marker(),
+            ))
+            .unwrap_or_else(|error| format!("digest-error:{error}"));
+            let output_digest = execution_trace::calculate_stable_digest(&(
+                output.response.as_str(),
+                qxfx0_guard::crisis::CRISIS_RESOURCE_VERSION,
+            ))
+            .unwrap_or_else(|error| format!("digest-error:{error}"));
+            trace.record_step(
+                "crisis_protocol",
+                input_digest,
+                output_digest,
+                std::time::Duration::ZERO,
+                BTreeMap::from([
+                    ("activated".into(), "true".into()),
+                    ("category".into(), trigger.category().as_str().into()),
+                    ("marker".into(), trigger.marker().into()),
+                    (
+                        "resource_version".into(),
+                        qxfx0_guard::crisis::CRISIS_RESOURCE_VERSION.to_string(),
+                    ),
+                    ("blocked".into(), "true".into()),
+                ]),
+            );
+        }
+        return output;
+    }
+
     // Reject oversized input before any parse, routing, activation or render
     // work: the guard stage keeps the same bound for direct stage callers.
     let guard_limits = qxfx0_guard::GuardConfig::default();
@@ -365,10 +516,45 @@ pub(crate) fn process_turn_internal(
         );
         return oversized_input_blocked_output(state);
     }
-    let state_violations = state.validate();
-    if !state_violations.is_empty() {
-        tracing::error!("state invariant violation: {}", state_violations.join("; "));
-        return session_invariant_output(state, "loaded state violates invariants");
+
+    // Crisis v1.1: bounded post-crisis follow-up window (1–2 turns). A fresh
+    // acute trigger above resets the window and takes precedence over it.
+    if state.dialogue.post_crisis_turns > 0 {
+        let remaining_before = state.dialogue.post_crisis_turns;
+        let output = crisis_followup_output(state);
+        if let Some(trace) = trace.as_deref_mut() {
+            let input_digest = execution_trace::calculate_stable_digest(&(
+                "post_crisis_follow_up",
+                remaining_before,
+            ))
+            .unwrap_or_else(|error| format!("digest-error:{error}"));
+            let output_digest = execution_trace::calculate_stable_digest(&(
+                output.response.as_str(),
+                qxfx0_guard::crisis::CRISIS_RESOURCE_VERSION,
+                remaining_before,
+            ))
+            .unwrap_or_else(|error| format!("digest-error:{error}"));
+            trace.record_step(
+                "crisis_protocol",
+                input_digest,
+                output_digest,
+                std::time::Duration::ZERO,
+                BTreeMap::from([
+                    ("activated".into(), "true".into()),
+                    ("follow_up".into(), "true".into()),
+                    (
+                        "resource_version".into(),
+                        qxfx0_guard::crisis::CRISIS_RESOURCE_VERSION.to_string(),
+                    ),
+                    (
+                        "remaining_after".into(),
+                        state.dialogue.post_crisis_turns.to_string(),
+                    ),
+                    ("blocked".into(), "true".into()),
+                ]),
+            );
+        }
+        return output;
     }
 
     let snapshot = state.capture_rollback_snapshot();

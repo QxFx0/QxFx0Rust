@@ -609,7 +609,7 @@ pub fn build_reflection_report(state: &SystemState) -> ReflectionReport {
         topic_timelines,
         contradictions: store.map(|store| store.contradictions.len()).unwrap_or(0),
         governance_completed: log.count_by_type(&Event::TurnCompleted),
-        governance_blocked: log.count_by_type(&Event::GuardBlocked),
+        governance_blocked: log.blocked_count(),
         governance_capacity_reached: log.count_by_type(&Event::CommitmentCapacityReached),
         governance_commitment_contradicted: log.count_by_type(&Event::CommitmentContradicted),
     }
@@ -1614,6 +1614,27 @@ mod tests {
         assert_eq!(report.governance_completed, 1);
         assert_eq!(report.governance_blocked, 1);
         assert_eq!(report.governance_capacity_reached, 1);
+    }
+
+    #[test]
+    fn report_counts_crisis_protocol_as_governance_blocked() {
+        let mut state = state_with_commitments();
+        state
+            .governance_log
+            .append(qxfx0_types::governance::GovernanceEvent {
+                turn: 4,
+                event_type: qxfx0_types::governance::GovernanceEventType::CrisisProtocol {
+                    category: Some("suicidal_ideation".into()),
+                    resource_version: 1,
+                    follow_up: false,
+                },
+                family: qxfx0_types::CanonicalMoveFamily::CMRepair,
+                guard_status: GuardStatus::Blocked("кризисный протокол B".into()),
+                timestamp: "turn-4".into(),
+            });
+        let report = build_reflection_report(&state);
+        assert_eq!(report.governance_blocked, 2);
+        assert_eq!(report.governance_completed, 1);
     }
 
     #[test]

@@ -21,6 +21,13 @@ pub const MAX_JOURNAL_TURNS: usize = 10_000;
 pub const MAX_CONTRADICTIONS: usize = 10_000;
 /// Bound on lineage events per commitment id, drained oldest-first.
 pub const MAX_LINEAGE_PER_ID: usize = 256;
+/// Number of turns after a Protocol B crisis turn that stay in the bounded
+/// post-crisis follow-up window before ordinary dialogue resumes.
+pub const MAX_POST_CRISIS_TURNS: u8 = 2;
+
+fn is_zero_u8(value: &u8) -> bool {
+    *value == 0
+}
 
 /// Dialogue state — multi-turn context, history, last routing.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -48,6 +55,12 @@ pub struct DialogueState {
     /// predating journal recording — their exports say so honestly.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub journal: Vec<JournalRecord>,
+    /// Remaining bounded Protocol B follow-up turns after a hard crisis
+    /// trigger. Zero for ordinary sessions (omitted from JSON, so ordinary
+    /// state serialization and digests are unchanged). A new acute trigger
+    /// resets it to `MAX_POST_CRISIS_TURNS`.
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub post_crisis_turns: u8,
 }
 
 /// One recorded diary turn: what the practitioner wrote, the response it
@@ -99,6 +112,7 @@ impl Default for DialogueState {
             practice_days: BTreeSet::new(),
             topic_last_practice_day: BTreeMap::new(),
             journal: Vec::new(),
+            post_crisis_turns: 0,
         }
     }
 }
@@ -365,6 +379,12 @@ impl SystemState {
         {
             violations.push("conversation_state has an unknown discriminant".into());
         }
+        if self.dialogue.post_crisis_turns > MAX_POST_CRISIS_TURNS {
+            violations.push(format!(
+                "post_crisis_turns {} exceeds the {} turn bound",
+                self.dialogue.post_crisis_turns, MAX_POST_CRISIS_TURNS
+            ));
+        }
         violations.extend(self.governance_log.replay_check());
 
         let field = &self.semantic.field;
@@ -447,6 +467,7 @@ impl SystemState {
                 practice_days: self.dialogue.practice_days.clone(),
                 topic_last_practice_day: self.dialogue.topic_last_practice_day.clone(),
                 journal: self.dialogue.journal.clone(),
+                post_crisis_turns: self.dialogue.post_crisis_turns,
             },
             semantic: SemanticState {
                 field: self.semantic.field.clone(),
@@ -480,6 +501,7 @@ impl TurnRollbackSnapshot {
         state.dialogue.conversation_state = self.dialogue.conversation_state;
         state.dialogue.practice_days = self.dialogue.practice_days;
         state.dialogue.topic_last_practice_day = self.dialogue.topic_last_practice_day;
+        state.dialogue.post_crisis_turns = self.dialogue.post_crisis_turns;
 
         state.semantic = self.semantic;
         state.governance_log = self.governance_log;
@@ -672,6 +694,7 @@ mod tests {
     fn system_state_validation_rejects_invalid_session_and_field() {
         let mut state = SystemState::default();
         state.semantic.field.confidence = f64::NAN;
+        state.dialogue.post_crisis_turns = MAX_POST_CRISIS_TURNS + 1;
         let violations = state.validate();
         assert!(violations
             .iter()
@@ -679,6 +702,24 @@ mod tests {
         assert!(violations
             .iter()
             .any(|reason| reason.contains("confidence")));
+        assert!(violations
+            .iter()
+            .any(|reason| reason.contains("post_crisis_turns")));
+    }
+
+    #[test]
+    fn zero_post_crisis_turns_is_omitted_from_state_json() {
+        let mut state = SystemState {
+            session_id: "serialization".into(),
+            ..Default::default()
+        };
+        let baseline = serde_json::to_string(&state).unwrap();
+        assert!(!baseline.contains("post_crisis_turns"));
+        state.dialogue.post_crisis_turns = MAX_POST_CRISIS_TURNS;
+        let active = serde_json::to_string(&state).unwrap();
+        assert!(active.contains("\"post_crisis_turns\":2"));
+        let round_trip: SystemState = serde_json::from_str(&active).unwrap();
+        assert_eq!(round_trip.dialogue.post_crisis_turns, MAX_POST_CRISIS_TURNS);
     }
 
     #[test]
@@ -695,6 +736,7 @@ mod tests {
             .dialogue
             .topic_last_practice_day
             .insert("свобода".into(), 20_000);
+        state.dialogue.post_crisis_turns = 1;
         state.last_turn_decision = Some(TurnDecision {
             family: CanonicalMoveFamily::CMConnect,
             force: IllocutionaryForce::IFAssert,
@@ -718,6 +760,7 @@ mod tests {
         state.dialogue.last_topic = Some("дом".into());
         state.dialogue.practice_days.insert(21_000);
         state.dialogue.conversation_state = Some(2);
+        state.dialogue.post_crisis_turns = 0;
         state.semantic.field.confidence = 0.1;
         state.last_turn_decision = None;
         state.governance_log.append(GovernanceEvent {
@@ -734,6 +777,7 @@ mod tests {
         assert_eq!(state.dialogue.turn_count, 3);
         assert_eq!(state.dialogue.last_topic, Some("свобода".into()));
         assert_eq!(state.dialogue.conversation_state, None);
+        assert_eq!(state.dialogue.post_crisis_turns, 1);
         assert_eq!(state.dialogue.practice_days, [20_000].into_iter().collect());
         assert_eq!(
             state.dialogue.topic_last_practice_day.get("свобода"),
