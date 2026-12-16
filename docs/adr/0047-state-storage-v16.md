@@ -179,6 +179,8 @@ ALTER TABLE session_semantic ADD COLUMN provisional_atoms_json TEXT;
   non-NULL `state_json`) и проверяют только авторитетные колонки.
 - `state_json` физически удаляется в v18 после перезаписи всех сессий.
   Откат v17 → v15 без бэкапа не поддерживается.
+  Конкретный план v18 (preflight legacy-строк, offline-нормализация без
+  блокирующего backfill и матрица тестов v15/v16/v17 → v18) — в ADR-0048.
 - Замер на 30-ходовом diagnostic soak (`scripts/diagnostic-soak-1000.sh`):
   `database_bytes` 950 272 → 561 152 байт (~41% меньше), в `runtime_sessions`
   `state_json IS NULL` для всех новых строк, `turn_failures=0`,
