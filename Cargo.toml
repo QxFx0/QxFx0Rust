@@ -33,9 +33,9 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2.0"
 anyhow = "1.0.103"
-rusqlite = { version = "0.31", features = ["backup", "bundled"] }
+rusqlite = { version = "0.41", features = ["backup", "bundled"] }
 sha2 = "0.10"
-ed25519-dalek = "2.1"
+ed25519-dalek = "3.0"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 clap = { version = "4.5", features = ["derive"] }
@@ -45,7 +45,9 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 strip = true
-panic = "abort"
+# `serve` is a long-lived daemon: a panic in one connection must unwind to
+# the per-connection boundary instead of aborting every other session.
+panic = "unwind"
 debug = 1
 overflow-checks = true
 
