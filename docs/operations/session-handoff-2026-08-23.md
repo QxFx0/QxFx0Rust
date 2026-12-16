@@ -908,3 +908,36 @@ builtin и calibrated ровно chance (25/50 оба набора), раунд 
 голодание), не задача для весов. Продакшн не тронут. Инфраструктура:
 `TurnOptions.salience_weights_v2` (default=calibrated, тест
 идентичности). Гейт: 1098 тестов, покрытие 89.08%, остальное OK.
+
+### 2026-12-16 milestone: v17, permanent gates, crisis corpus, ADR-0045 closure, security/ops
+
+- **Schema v17 (ADR-0047).** `save_state` больше не пишет `state_json`;
+  legacy-строки читаются через lazy fallback, колонка nullable, `doctor`
+  показывает остаточные legacy-блобы и их очистку при перезаписи
+  (`State storage v17`). Замер: `database_bytes` 950 272 → 561 152
+  (~41% меньше). Удаление колонки — v18.
+- **Permanent release gates.** `scripts/check_quality_gates.py` проверяет
+  на release-бинарнике разнообразие рендерера (141 тема / 141 уникальный
+  ответ / 432 уникальных предложения / 0 повторов), схему v17 и
+  doctor-flow legacy-блоба. CI явно запускает crisis-corpus и
+  seeded-replay гейты.
+- **Crisis corpus v1.1.** `data/eval/crisis-gate-v1/corpus.tsv` расширен
+  до 120 размеченных строк (50 suicidal_ideation, 22 self_harm,
+  48 benign), 72 acute; precision = recall = category = 1.000.
+  Добавленные высокоточные маркеры перечислены в ADR-0046.
+- **ADR-0045 accepted.** Фазы A, C, D landed; B3 закрыт ops-обёрткой
+  `ops/qxfx0-soak.sh` и `ops/systemd/qxfx0-soak.{service,timer}` (ночной
+  1000-turn архив под `QXFX0_SOAK_ROOT`, retention 14 дней, 30-turn CI
+  smoke и порог 2000 мс не менялись). B2/B4 остаются
+  human-operated, C2 отложен до триггера.
+- **Security/ops.** Systemd-юниты ужесточены (пустой
+  `CapabilityBoundingSet`, `Protect*`, `Restrict*`, `LockPersonality`,
+  `MemoryDenyWriteExecute`, `SystemCallArchitectures`, `UMask=0077`),
+  все workflow-checkout'ы получили `persist-credentials: false` и
+  least-privilege `permissions: contents: read`.
+  `scripts/check_ops_assets.py` проверяет shell-синтаксис, systemd-
+  директивы, timer wiring, root-path guards и credential hygiene в CI.
+- **Гейт.** fmt, clippy, workspace tests all-targets, release build,
+  census, quality gates, crisis corpus, 30-turn soak и offline
+  `cargo deny check` зелёные; `cargo audit` в этой среде упирается в
+  сетевой fetch advisory-DB.

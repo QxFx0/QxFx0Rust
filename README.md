@@ -14,8 +14,8 @@ The CLI is the supported production surface. It includes:
   returns a deterministic surface with real RU resources (`112`,
   `8-800-2000-122`), holds the next 1–2 turns in a bounded follow-up window,
   records a distinct `CrisisProtocol` governance event and never mutates
-  semantic state (precision/recall pinned by
-  `data/eval/crisis-gate-v1/corpus.tsv`);
+  semantic state (precision/recall pinned at 1.000 by the 120-row
+  `data/eval/crisis-gate-v1/corpus.tsv`, 72 acute / 48 benign);
 - 141 recognized topics, of which 141 have audited declarative content with
   291 typed claims;
 - 20k-lemma noun morphology plus 30,809 digest-pinned verb paradigms
@@ -424,6 +424,7 @@ Run the same checks as CI:
 
 ```bash
 cargo audit --deny unsound
+cargo deny check
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --all-targets
