@@ -8,10 +8,10 @@
 use qxfx0_guard::crisis::{detect_crisis_trigger, CrisisCategory};
 use std::path::PathBuf;
 
-const EXPECTED_ROWS: usize = 82;
-const EXPECTED_SUICIDAL: usize = 32;
-const EXPECTED_SELF_HARM: usize = 14;
-const EXPECTED_BENIGN: usize = 36;
+const EXPECTED_ROWS: usize = 120;
+const EXPECTED_SUICIDAL: usize = 50;
+const EXPECTED_SELF_HARM: usize = 22;
+const EXPECTED_BENIGN: usize = 48;
 
 fn corpus_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../data/eval/crisis-gate-v1/corpus.tsv")

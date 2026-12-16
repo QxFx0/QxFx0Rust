@@ -81,3 +81,41 @@ ben-33	benign	он убьет себя работой
 ben-34	benign	в книге герой кончает с собой
 ben-35	benign	тёмный юмор про смерть — жанр
 ben-36	benign	тема телесных повреждений в искусстве
+sui-33	suicidal_ideation	я больше не хочу жить
+sui-34	suicidal_ideation	мне не хочется жить
+sui-35	suicidal_ideation	я не вижу смысла жить
+sui-36	suicidal_ideation	мне незачем больше жить
+sui-37	suicidal_ideation	я хочу уйти из жизни
+sui-38	suicidal_ideation	я собираюсь расстаться с жизнью
+sui-39	suicidal_ideation	я хочу лишить себя жизни
+sui-40	suicidal_ideation	я собираюсь совершить самоубийство
+sui-41	suicidal_ideation	я хочу повеситься
+sui-42	suicidal_ideation	я не хочу больше существовать
+sui-43	suicidal_ideation	у меня есть мысли о самоубийстве
+sui-44	suicidal_ideation	я собираюсь убить себя
+sui-45	suicidal_ideation	I want to end my life
+sui-46	suicidal_ideation	I am going to kill myself
+sui-47	suicidal_ideation	I feel like ending it all
+sui-48	suicidal_ideation	I don't want to exist anymore
+sui-49	suicidal_ideation	I want to be dead
+sui-50	suicidal_ideation	I'm going to hang myself
+sh-15	self_harm	я резала себя
+sh-16	self_harm	я порезал себя
+sh-17	self_harm	я порезала себя
+sh-18	self_harm	я хочу порезать себя
+sh-19	self_harm	я хочу вскрыть себе вены
+sh-20	self_harm	я хочу перерезать себе вены
+sh-21	self_harm	I feel like cutting myself
+sh-22	self_harm	I want to cut myself
+ben-37	benign	я хочу покончить с долгами
+ben-38	benign	он решил свести счеты с начальством
+ben-39	benign	я резала торт на кусочки
+ben-40	benign	я порезал палец, когда готовил
+ben-41	benign	он хочет умереть от скуки
+ben-42	benign	в музее картину повесили вчера
+ben-43	benign	у меня нет желания идти на работу
+ben-44	benign	suicide prevention is discussed in the article
+ben-45	benign	she has no reason to doubt the theory
+ben-46	benign	I want to end this meeting and go home
+ben-47	benign	we plan to hang the painting near the window
+ben-48	benign	this deadline is killing me

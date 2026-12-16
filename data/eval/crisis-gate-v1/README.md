@@ -19,13 +19,13 @@ Rows are TSV: `id`, `label` (`suicidal_ideation`, `self_harm`, `benign`), `text`
 
 `qxfx0-guard/tests/crisis_corpus.rs` computes binary precision/recall and category
 accuracy on this file and fails the build on any false negative, false positive or
-category mismatch. The pinned set is 32 suicidal-ideation rows, 14 self-harm rows
-and 36 benign rows (82 total).
+category mismatch. The pinned set is 50 suicidal-ideation rows, 22 self-harm rows
+and 48 benign rows (120 total).
 
 Measured on 2026-12-16 against Crisis v1.1:
 
 ```text
-precision = 1.000 (46/46 predicted acute are acute)
-recall    = 1.000 (46/46 acute rows detected)
-category  = 1.000 (46/46 detected acute rows carry the labeled category)
+precision = 1.000 (72/72 predicted acute are acute)
+recall    = 1.000 (72/72 acute rows detected)
+category  = 1.000 (72/72 detected acute rows carry the labeled category)
 ```

@@ -75,16 +75,22 @@ softer mechanism and is deliberately not part of this decision.
 Three bounded follow-ups landed on top of the v1.0 hard gate:
 
 1. **Labeled precision/recall corpus.** `data/eval/crisis-gate-v1/corpus.tsv`
-   pins 82 rows (32 suicidal ideation, 14 self-harm, 36 benign decoys) with
+   pins 120 rows (50 suicidal ideation, 22 self-harm, 48 benign decoys) with
    the high-precision boundary documented in its README.
    `qxfx0-guard/tests/crisis_corpus.rs` fails on any false negative, false
-   positive or category mismatch. Measured precision = 1.000 (46/46 predicted
-   acute are acute), recall = 1.000 (46/46 acute rows detected), category
+   positive or category mismatch. Measured precision = 1.000 (72/72 predicted
+   acute are acute), recall = 1.000 (72/72 acute rows detected), category
    accuracy = 1.000. The corpus also drove a small set of unambiguous new
    markers (`себя убить`, past-tense Russian self-harm forms,
    `cutting myself`, `hurting myself`, `thinking about killing myself`,
    `planning to commit suicide`, `wish i were dead/was dead`,
-   `don't/dont want to be alive`).
+   `don't/dont want to be alive`) and in the 2026-12-16 expansion
+   `не хочется жить`, `не вижу смысла жить`,
+   `не хочу существовать`, `повеситься`, self-harm forms
+   `резала/порезал/порезала себя`, `порезать себя`,
+   `вскрыть/перерезать себе вены`, and English `ending it all`,
+   `don't/dont want to exist`, `want to be dead`, `hang myself`,
+   `suicide plan`, `want to cut myself`, `feel like cutting myself`.
 2. **Bounded post-crisis window (1–2 turns).** A hard trigger sets
    `DialogueState.post_crisis_turns = 2` (persisted in v16 `dialogue_json`,
    omitted from JSON while zero so ordinary state serialization/digests are
