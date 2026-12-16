@@ -8,8 +8,14 @@ The system is self-contained: it does not call an LLM or an external knowledge s
 
 The CLI is the supported production surface. It includes:
 
-- atomic SQLite persistence and automatic compatibility migration to schema v15;
+- atomic SQLite persistence and automatic compatibility migration to schema v16;
 - seven-stage turn processing with guard rollback and governance events;
+- a hard crisis gate (Protocol B v1.1) that runs before the length gate,
+  returns a deterministic surface with real RU resources (`112`,
+  `8-800-2000-122`), holds the next 1–2 turns in a bounded follow-up window,
+  records a distinct `CrisisProtocol` governance event and never mutates
+  semantic state (precision/recall pinned by
+  `data/eval/crisis-gate-v1/corpus.tsv`);
 - 141 recognized topics, of which 141 have audited declarative content with
   291 typed claims;
 - 20k-lemma noun morphology plus 30,809 digest-pinned verb paradigms
@@ -130,6 +136,20 @@ by the socket integration tests, together with a warm-turn budget of
 50 ms per turn in release). Turns execute strictly sequentially in a single
 database-worker thread; a hung client never blocks the listener.
 
+The daemon is treated as a local trust boundary:
+
+- the socket is `0600` and a newly created socket directory is `0700`;
+- the SQLite file is tightened to `0600` when opened;
+- request lines are capped at 64 KiB (an oversized line gets an explicit
+  error and closes that connection, not the daemon);
+- idle reads time out after 5 minutes, writes after 30 seconds, and at most
+  64 clients are admitted at once;
+- `SIGINT`/`SIGTERM` stop accepting, drain in-flight turns for up to
+  10 seconds, remove the socket, and exit successfully.
+
+These are transport bounds, not semantic changes: a completed turn is still
+the same journal sequence as `qxfx0 turn`.
+
 Example output:
 
 ```text
@@ -223,7 +243,8 @@ Flip-предложение (`flip-draft` / `flip-verify`, ADR-0043 U6.2) — м
 
 `doctor` is an executable health gate, not an informational banner. It checks:
 
-- SQLite `quick_check`, foreign keys, schema v15 and every stored session;
+- SQLite `quick_check`, foreign keys, schema v16, every stored session and
+  v16 column/mirror consistency (with legacy fallback row counts);
 - seed-graph identities, endpoints, indexes and covered topics;
 - concept, fact and active knowledge-pack manifests, hashes and conflicts;
 - FactId-grounded Perspective capacity and curated counterpoint links;
@@ -237,7 +258,8 @@ It exits non-zero if any check fails:
 
 ```text
 QxFx0 Rust v0.1.1 health check:
-  [OK] SQLite: schema v15, quick_check/foreign keys/session states valid
+  [OK] SQLite: schema v16, quick_check/foreign keys/session states valid
+  [OK] State storage v16: 0 sessions: 0 v16 column rows, 0 legacy state_json fallback rows; columns match compatibility mirror
   [OK] Performance diagnostics: opt-in qxfx0.turn-diagnostics.v1 records stage timing, SQLite write-lock/commit timing, and host metadata outside session state
   [OK] Seed graph: 207 atoms, 346 relations, 141 covered topics
   [OK] Content plan assets: recognition_topics_total=141, content_predicates_total=291, argued_topics_admitted=141, argued_predicates_admitted=141, profile_enabled=audited_v1
@@ -291,8 +313,11 @@ python3 scripts/benchmark_runtime.py --samples 10
 
 Renderer breadth is measured independently across all 141 audited topics. The
 audit reports unique responses and sentences, repeated sentence counts, and
-topic-normalized opening n-grams. It is diagnostic and does not change the
-renderer or semantic state:
+topic-normalized opening n-grams. The acceptance gate is zero repeated sentence
+kinds: the `CheckAgreement` sentence is derived from the admitted thesis
+(`Проверка: верно ли, что …?`) instead of one universal phrase, so all 141
+responses and all 432 sentences are unique. It is diagnostic and does not
+change semantic state:
 
 ```bash
 target/release/qxfx0 renderer-audit --opening-words 3 --json
@@ -300,7 +325,7 @@ target/release/qxfx0 renderer-audit --opening-words 3 --json
 
 ## SQLite migration, backup and recovery
 
-The database is upgraded automatically on open. Migrations are idempotent and transactional (current version: v15). It supports the historical `runtime_sessions` layout and deliberately leaves the legacy `schema_version` table untouched. File databases use WAL, foreign keys, a five-second busy timeout and `synchronous=NORMAL`.
+The database is upgraded automatically on open. Migrations are idempotent and transactional (current version: v16). Schema v16 additively stores `dialogue_json`, `last_turn_decision_json`, `governance_log_json`, `pack_set_fingerprint` and `provisional_atoms_json`, while `state_json` remains a dual-write compatibility mirror until v17. Legacy rows fall back lazily to `state_json`; `doctor` audits columns against the mirror. It supports the historical `runtime_sessions` layout and deliberately leaves the legacy `schema_version` table untouched. File databases use WAL, foreign keys, a five-second busy timeout and `synchronous=NORMAL`.
 
 Back up before upgrading a valuable database. The built-in command opens the
 source read-only, uses SQLite's online backup API, verifies the partial copy,
