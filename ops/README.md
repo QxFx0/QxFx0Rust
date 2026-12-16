@@ -68,6 +68,13 @@ cat "$(ls -1t /var/lib/qxfx0/soaks/qxfx0-soak-*/pilot.status | head -n 1)"
 systemctl list-timers qxfx0-soak.timer
 ```
 
+All three units run as the unprivileged `qxfx0` user with an empty capability
+bounding set and systemd sandboxing (`ProtectSystem=strict`, `ProtectHome`,
+`ProtectKernel*`, `RestrictNamespaces`, `MemoryDenyWriteExecute`, `UMask=0077`
+and related directives). `scripts/check_ops_assets.py` validates shell syntax,
+those directives, timer wiring and workflow checkout credential hygiene in CI.
+Changing a unit without updating that gate fails the release gate.
+
 Timer output and failures are retained by journald:
 
 ```bash

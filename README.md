@@ -401,8 +401,8 @@ for review, including 271 candidates without typed slots. Promotion remains
 disabled until those candidates pass the same audited admission boundary.
 
 Production examples for daily backup retention, five-minute monitoring,
-the nightly 1000-turn soak archive, systemd timers and logrotate are in
-[`ops/`](ops/README.md). `metrics` exits
+the nightly 1000-turn soak archive, hardened systemd timers and logrotate are
+in [`ops/`](ops/README.md). `metrics` exits
 non-zero when doctor fails, DB storage exceeds its configured threshold, or
 the response probe is invalid or too slow.
 
@@ -434,13 +434,16 @@ cargo llvm-cov --locked report --text > coverage/summary.txt
 cargo build --locked --workspace --release
 target/release/qxfx0 --db /tmp/qxfx0-doctor.db doctor
 python3 scripts/check_quality_gates.py --binary target/release/qxfx0
+python3 scripts/check_ops_assets.py
 ```
 
 `scripts/check_quality_gates.py` is a permanent release gate against the
 release binary: it requires every audited topic to render uniquely with zero
 repeated sentences, and verifies schema v17 storage (`state_json` is NULL for
 new rows, leftover legacy blobs are reported by `doctor` and cleared on
-rewrite). CI also runs the crisis precision/recall corpus gate and the seeded
+rewrite). `scripts/check_ops_assets.py` statically verifies operational shell
+syntax, systemd hardening, timer wiring and workflow checkout credential
+hygiene. CI also runs the crisis precision/recall corpus gate and the seeded
 dialogue replay gate explicitly.
 
 The release gate also runs all six ResponsePlan V2 contract gates, verifies

@@ -21,6 +21,8 @@
   (committed `data/census.json` must match the release binary).
 - `python3 scripts/check_quality_gates.py --binary target/release/qxfx0`
   (release-binary renderer diversity gate and schema v17 storage gate).
+- `python3 scripts/check_ops_assets.py` (shell syntax, systemd hardening,
+  timer wiring and workflow checkout credential hygiene).
 - Regenerate the morphology blob: `cargo run -p qxfx0-morphology --example prebuild_morphology_runtime`.
 - Regenerate the adjective blob after editing `data/adjective_lexemes.json`:
   `cargo run -p qxfx0-morphology --example prebuild_adjective_runtime`
