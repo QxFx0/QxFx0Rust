@@ -1,4 +1,5 @@
-use qxfx0_types::system_state::SystemState;
+use qxfx0_types::governance::GovernanceLog;
+use qxfx0_types::system_state::{DialogueState, SystemState, TurnDecision};
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use std::collections::BTreeMap;
 use std::fs::{File, OpenOptions};
@@ -50,6 +51,17 @@ pub struct PromotionEvaluationSummary {
     pub overlay_checksum: String,
     pub automated_passed: bool,
     pub overlay_usage_cases: i64,
+}
+
+fn same_json_value<T: serde::Serialize, U: serde::Serialize>(
+    left: &T,
+    right: &U,
+) -> Result<bool, PersistenceError> {
+    let left = serde_json::to_value(left)
+        .map_err(|error| PersistenceError::Serialization(error.to_string()))?;
+    let right = serde_json::to_value(right)
+        .map_err(|error| PersistenceError::Serialization(error.to_string()))?;
+    Ok(left == right)
 }
 
 fn perspective_authority_violations(state: &SystemState) -> Vec<String> {
@@ -113,6 +125,8 @@ pub enum PersistenceError {
     InvalidState(String),
     #[error("Backup error: {0}")]
     Backup(String),
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
 }
 
 /// Persistence layer — SQLite session state storage.
@@ -148,6 +162,49 @@ impl SaveStateTimings {
     }
 }
 
+/// One offline audit of the ADR-0047 storage split.
+///
+/// `v16_rows` are read without touching `state_json`; `legacy_rows` still
+/// depend on the fallback for at least one field. `mirror_mismatches` lists
+/// fully migrated rows whose compatibility mirror disagrees with the
+/// authoritative columns, which is a doctor failure even though the turn
+/// path itself would still load correctly.
+#[derive(Debug, Clone, Default)]
+pub struct StateStorageAudit {
+    pub total_sessions: usize,
+    pub v16_rows: usize,
+    pub legacy_rows: usize,
+    pub mirror_mismatches: Vec<String>,
+}
+
+#[cfg(unix)]
+fn secure_database_file(path: &Path) -> Result<(), PersistenceError> {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+
+    if path.as_os_str().is_empty() || path == Path::new(":memory:") {
+        return Ok(());
+    }
+    match OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path)
+    {
+        Ok(_) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+            Ok(())
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+#[cfg(not(unix))]
+fn secure_database_file(_path: &Path) -> Result<(), PersistenceError> {
+    Ok(())
+}
+
 impl Persistence {
     fn configure_connection(conn: &Connection) -> Result<(), PersistenceError> {
         conn.busy_timeout(Duration::from_secs(5))?;
@@ -160,7 +217,13 @@ impl Persistence {
     }
 
     /// Open or create a database at the given path.
+    ///
+    /// On Unix the database file is restricted to the owner (`0600`) before
+    /// SQLite opens it, so a daemon or CLI does not leave session history
+    /// readable by other local users. An existing file is tightened in place;
+    /// a file named `:memory:` is left to `open_memory`.
     pub fn open(path: &str) -> Result<Self, PersistenceError> {
+        secure_database_file(Path::new(path))?;
         let mut conn = Connection::open(path)?;
         Self::configure_connection(&conn)?;
         db::migrations::apply_migrations(&mut conn)?;
@@ -253,11 +316,14 @@ impl Persistence {
                     std::process::id()
                 );
                 let candidate = destination_parent.join(partial_name);
-                match OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(&candidate)
+                let mut options = OpenOptions::new();
+                options.write(true).create_new(true);
+                #[cfg(unix)]
                 {
+                    use std::os::unix::fs::OpenOptionsExt;
+                    options.mode(0o600);
+                }
+                match options.open(&candidate) {
                     Ok(file) => {
                         drop(file);
                         Some(Ok(candidate))
@@ -447,6 +513,19 @@ impl Persistence {
             None => None,
         };
 
+        // ADR-0047 v16 columns: the fields the loader used to recover from
+        // `state_json` get an authoritative home. `state_json` remains a
+        // dual-write compatibility mirror until v17.
+        let dialogue_json = serde_json::to_string(&state.dialogue)
+            .map_err(|e| PersistenceError::Serialization(e.to_string()))?;
+        let last_turn_decision_json = serde_json::to_string(&state.last_turn_decision)
+            .map_err(|e| PersistenceError::Serialization(e.to_string()))?;
+        let governance_log_json = serde_json::to_string(&state.governance_log)
+            .map_err(|e| PersistenceError::Serialization(e.to_string()))?;
+        let pack_set_fingerprint = state.semantic.pack_set_fingerprint.as_str();
+        let provisional_atoms_json = serde_json::to_string(&state.semantic.provisional_atoms)
+            .map_err(|e| PersistenceError::Serialization(e.to_string()))?;
+
         let state_json = serde_json::to_string(state)
             .map_err(|e| PersistenceError::Serialization(e.to_string()))?;
         let serialization_ms = SaveStateTimings::elapsed_ms(serialization_started);
@@ -458,13 +537,23 @@ impl Persistence {
         // Legacy monolithic row: kept for backward compatibility until v7 migration.
         let first_write_started = Instant::now();
         tx.execute(
-            "INSERT INTO runtime_sessions (id, state_json, last_active, turn_count)
-             VALUES (?1, ?2, datetime('now'), ?3)
+            "INSERT INTO runtime_sessions (id, state_json, last_active, turn_count, dialogue_json, last_turn_decision_json, governance_log_json)
+             VALUES (?1, ?2, datetime('now'), ?3, ?4, ?5, ?6)
              ON CONFLICT(id) DO UPDATE SET
                 state_json=excluded.state_json,
                 last_active=datetime('now'),
-                turn_count=excluded.turn_count",
-            params![session_id, state_json, state.dialogue.turn_count],
+                turn_count=excluded.turn_count,
+                dialogue_json=excluded.dialogue_json,
+                last_turn_decision_json=excluded.last_turn_decision_json,
+                governance_log_json=excluded.governance_log_json",
+            params![
+                session_id,
+                state_json,
+                state.dialogue.turn_count as i64,
+                dialogue_json,
+                last_turn_decision_json,
+                governance_log_json
+            ],
         )?;
         let sqlite_write_lock_ms = SaveStateTimings::elapsed_ms(first_write_started);
 
@@ -479,8 +568,8 @@ impl Persistence {
         )?;
 
         tx.execute(
-            "INSERT INTO session_semantic (session_id, field_json, essence_json, adjunction_json, commitments_json, stance_provenance_json, perspective_json, thesis_state_json, essence_v2_json, blanket_v2_json)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+            "INSERT INTO session_semantic (session_id, field_json, essence_json, adjunction_json, commitments_json, stance_provenance_json, perspective_json, thesis_state_json, essence_v2_json, blanket_v2_json, pack_set_fingerprint, provisional_atoms_json)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
              ON CONFLICT(session_id) DO UPDATE SET
                 field_json=excluded.field_json,
                 essence_json=excluded.essence_json,
@@ -490,8 +579,10 @@ impl Persistence {
                 perspective_json=excluded.perspective_json,
                 thesis_state_json=excluded.thesis_state_json,
                 essence_v2_json=excluded.essence_v2_json,
-                blanket_v2_json=excluded.blanket_v2_json",
-            params![session_id, field_json, essence_json, adjunction_json, commitments_json, stance_provenance_json, perspective_json, thesis_state_json, essence_v2_json, blanket_v2_json],
+                blanket_v2_json=excluded.blanket_v2_json,
+                pack_set_fingerprint=excluded.pack_set_fingerprint,
+                provisional_atoms_json=excluded.provisional_atoms_json",
+            params![session_id, field_json, essence_json, adjunction_json, commitments_json, stance_provenance_json, perspective_json, thesis_state_json, essence_v2_json, blanket_v2_json, pack_set_fingerprint, provisional_atoms_json],
         )?;
         let sqlite_remaining_writes_ms = SaveStateTimings::elapsed_ms(remaining_writes_started);
 
@@ -541,7 +632,7 @@ impl Persistence {
 
         let semantic = conn
             .query_row(
-                "SELECT field_json, essence_json, adjunction_json, commitments_json, stance_provenance_json, perspective_json, thesis_state_json, essence_v2_json, blanket_v2_json
+                "SELECT field_json, essence_json, adjunction_json, commitments_json, stance_provenance_json, perspective_json, thesis_state_json, essence_v2_json, blanket_v2_json, pack_set_fingerprint, provisional_atoms_json
                  FROM session_semantic WHERE session_id = ?1",
                 params![session_id],
                 |row| {
@@ -555,6 +646,8 @@ impl Persistence {
                         row.get::<_, Option<String>>(6)?,
                         row.get::<_, Option<String>>(7)?,
                         row.get::<_, Option<String>>(8)?,
+                        row.get::<_, Option<String>>(9)?,
+                        row.get::<_, Option<String>>(10)?,
                     ))
                 },
             )
@@ -572,30 +665,110 @@ impl Persistence {
                 thesis_state_json,
                 essence_v2_json,
                 blanket_v2_json,
+                pack_set_fingerprint,
+                provisional_atoms_json,
             )),
         ) = (graph, semantic)
         {
-            let session = conn
+            // ADR-0047: a fully migrated row has all five v16 columns, so the
+            // compatibility blob is neither selected nor parsed. Only a row
+            // with a NULL column pays the legacy parse.
+            let runtime = conn
                 .query_row(
-                    "SELECT state_json FROM runtime_sessions WHERE id = ?1",
+                    "SELECT turn_count, dialogue_json, last_turn_decision_json, governance_log_json
+                     FROM runtime_sessions WHERE id = ?1",
                     params![session_id],
-                    |row| row.get::<_, String>(0),
+                    |row| {
+                        Ok((
+                            row.get::<_, i64>(0)?,
+                            row.get::<_, Option<String>>(1)?,
+                            row.get::<_, Option<String>>(2)?,
+                            row.get::<_, Option<String>>(3)?,
+                        ))
+                    },
                 )
                 .optional()?;
+            let Some((turn_count, dialogue_json, last_turn_decision_json, governance_log_json)) =
+                runtime
+            else {
+                return Ok(None);
+            };
 
-            let (dialogue, pack_set_fingerprint, last_turn_decision, governance_log) = match session
-            {
-                Some(state_json) => {
-                    let legacy: SystemState = serde_json::from_str(&state_json)
+            let needs_legacy = dialogue_json.is_none()
+                || last_turn_decision_json.is_none()
+                || governance_log_json.is_none()
+                || pack_set_fingerprint.is_none()
+                || provisional_atoms_json.is_none();
+            let legacy = if needs_legacy {
+                let state_json: String = conn.query_row(
+                    "SELECT state_json FROM runtime_sessions WHERE id = ?1",
+                    params![session_id],
+                    |row| row.get(0),
+                )?;
+                Some(
+                    serde_json::from_str::<SystemState>(&state_json)
+                        .map_err(|e| PersistenceError::Serialization(e.to_string()))?,
+                )
+            } else {
+                None
+            };
+            let legacy = legacy.as_ref();
+            let missing_legacy = || {
+                PersistenceError::InvalidState(
+                    "v16 column is NULL and the legacy state_json fallback is unavailable".into(),
+                )
+            };
+
+            let dialogue = match dialogue_json {
+                Some(json) => {
+                    let dialogue: DialogueState = serde_json::from_str(&json)
                         .map_err(|e| PersistenceError::Serialization(e.to_string()))?;
-                    (
-                        legacy.dialogue,
-                        legacy.semantic.pack_set_fingerprint,
-                        legacy.last_turn_decision,
-                        legacy.governance_log,
-                    )
+                    let turn_count = usize::try_from(turn_count).map_err(|_| {
+                        PersistenceError::InvalidState(format!(
+                            "runtime_sessions.turn_count {turn_count} is negative"
+                        ))
+                    })?;
+                    if dialogue.turn_count != turn_count {
+                        return Err(PersistenceError::InvalidState(format!(
+                            "runtime_sessions.turn_count {turn_count} differs from dialogue_json turn_count {}",
+                            dialogue.turn_count
+                        )));
+                    }
+                    dialogue
                 }
-                None => return Ok(None),
+                // Legacy rows keep the historical behaviour: their dialogue
+                // came from state_json and the column was metadata only.
+                None => legacy.ok_or_else(missing_legacy)?.dialogue.clone(),
+            };
+            let pack_set_fingerprint = match pack_set_fingerprint {
+                Some(value) => value,
+                None => legacy
+                    .ok_or_else(missing_legacy)?
+                    .semantic
+                    .pack_set_fingerprint
+                    .clone(),
+            };
+            let last_turn_decision = match last_turn_decision_json {
+                Some(json) => serde_json::from_str(&json)
+                    .map_err(|e| PersistenceError::Serialization(e.to_string()))?,
+                None => legacy
+                    .ok_or_else(missing_legacy)?
+                    .last_turn_decision
+                    .clone(),
+            };
+            let governance_log = match governance_log_json {
+                Some(json) => serde_json::from_str(&json)
+                    .map_err(|e| PersistenceError::Serialization(e.to_string()))?,
+                None => legacy.ok_or_else(missing_legacy)?.governance_log.clone(),
+            };
+            let provisional_atoms = match provisional_atoms_json {
+                Some(json) => serde_json::from_str(&json)
+                    .map_err(|e| PersistenceError::Serialization(e.to_string()))?,
+                None => legacy
+                    .ok_or_else(missing_legacy)?
+                    .semantic
+                    .provisional_atoms
+                    .clone(),
             };
 
             let atoms = serde_json::from_str(&atoms_json)
@@ -674,7 +847,7 @@ impl Persistence {
                         thesis_state,
                         essence_v2,
                         blanket_v2,
-                        provisional_atoms: Default::default(),
+                        provisional_atoms,
                         cached_edge_count: 0,
                         cached_network: None,
                     }
@@ -1226,6 +1399,186 @@ impl Persistence {
         Ok(version)
     }
 
+    /// Audit the ADR-0047 state-storage split without mutating state.
+    ///
+    /// Fully migrated v16 rows keep their authoritative fields in the split
+    /// columns; this audit only parses the legacy `state_json` mirror to check
+    /// that the compatibility copy still agrees. Legacy rows are counted, not
+    /// rejected: they keep working through the lazy fallback until rewritten.
+    pub fn state_storage_audit(&self) -> Result<StateStorageAudit, PersistenceError> {
+        let mut audit = StateStorageAudit::default();
+        let mut statement = self.conn.prepare(
+            "SELECT r.id, r.state_json, r.turn_count, r.dialogue_json,
+                    r.last_turn_decision_json, r.governance_log_json,
+                    s.pack_set_fingerprint, s.provisional_atoms_json
+             FROM runtime_sessions r
+             LEFT JOIN session_semantic s ON s.session_id = r.id
+             ORDER BY r.id",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, i64>(2)?,
+                row.get::<_, Option<String>>(3)?,
+                row.get::<_, Option<String>>(4)?,
+                row.get::<_, Option<String>>(5)?,
+                row.get::<_, Option<String>>(6)?,
+                row.get::<_, Option<String>>(7)?,
+            ))
+        })?;
+        for row in rows {
+            let (
+                session_id,
+                state_json,
+                turn_count,
+                dialogue_json,
+                last_turn_decision_json,
+                governance_log_json,
+                pack_set_fingerprint,
+                provisional_atoms_json,
+            ) = row?;
+            audit.total_sessions += 1;
+            let fully_v16 = dialogue_json.is_some()
+                && last_turn_decision_json.is_some()
+                && governance_log_json.is_some()
+                && pack_set_fingerprint.is_some()
+                && provisional_atoms_json.is_some();
+            if fully_v16 {
+                audit.v16_rows += 1;
+            } else {
+                audit.legacy_rows += 1;
+            }
+
+            let mut issues = Vec::new();
+            let turn_count_usize = match usize::try_from(turn_count) {
+                Ok(value) => Some(value),
+                Err(_) => {
+                    issues.push(format!(
+                        "runtime_sessions.turn_count {turn_count} is negative"
+                    ));
+                    None
+                }
+            };
+            let parsed_dialogue = match dialogue_json.as_deref() {
+                Some(json) => match serde_json::from_str::<DialogueState>(json) {
+                    Ok(dialogue) => {
+                        if let Some(turn_count) = turn_count_usize {
+                            if dialogue.turn_count != turn_count {
+                                issues.push(format!(
+                                    "runtime_sessions.turn_count {turn_count} differs from \
+                                     dialogue_json turn_count {}",
+                                    dialogue.turn_count
+                                ));
+                            }
+                        }
+                        Some(dialogue)
+                    }
+                    Err(error) => {
+                        issues.push(format!("dialogue_json is malformed: {error}"));
+                        None
+                    }
+                },
+                None => None,
+            };
+            let parsed_decision = match last_turn_decision_json.as_deref() {
+                Some(json) => match serde_json::from_str::<Option<TurnDecision>>(json) {
+                    Ok(value) => Some(value),
+                    Err(error) => {
+                        issues.push(format!("last_turn_decision_json is malformed: {error}"));
+                        None
+                    }
+                },
+                None => None,
+            };
+            let parsed_governance = match governance_log_json.as_deref() {
+                Some(json) => match serde_json::from_str::<GovernanceLog>(json) {
+                    Ok(value) => Some(value),
+                    Err(error) => {
+                        issues.push(format!("governance_log_json is malformed: {error}"));
+                        None
+                    }
+                },
+                None => None,
+            };
+            let parsed_provisional = match provisional_atoms_json.as_deref() {
+                Some(json) => {
+                    match serde_json::from_str::<
+                        BTreeMap<String, qxfx0_types::atom::AtomProvisionalMeta>,
+                    >(json)
+                    {
+                        Ok(value) => Some(value),
+                        Err(error) => {
+                            issues.push(format!("provisional_atoms_json is malformed: {error}"));
+                            None
+                        }
+                    }
+                }
+                None => None,
+            };
+
+            if fully_v16 {
+                match serde_json::from_str::<SystemState>(&state_json) {
+                    Ok(mirror) => {
+                        if let Some(dialogue) = &parsed_dialogue {
+                            if !same_json_value(&mirror.dialogue, dialogue)? {
+                                issues.push(
+                                    "state_json mirror dialogue differs from dialogue_json".into(),
+                                );
+                            }
+                        }
+                        if let Some(decision) = &parsed_decision {
+                            if !same_json_value(&mirror.last_turn_decision, decision)? {
+                                issues.push(
+                                    "state_json mirror last_turn_decision differs from \
+                                     last_turn_decision_json"
+                                        .into(),
+                                );
+                            }
+                        }
+                        if let Some(governance) = &parsed_governance {
+                            if !same_json_value(&mirror.governance_log, governance)? {
+                                issues.push(
+                                    "state_json mirror governance_log differs from \
+                                     governance_log_json"
+                                        .into(),
+                                );
+                            }
+                        }
+                        if let Some(fingerprint) = &pack_set_fingerprint {
+                            if &mirror.semantic.pack_set_fingerprint != fingerprint {
+                                issues.push(
+                                    "state_json mirror pack_set_fingerprint differs from \
+                                     pack_set_fingerprint"
+                                        .into(),
+                                );
+                            }
+                        }
+                        if let Some(provisional) = &parsed_provisional {
+                            if !same_json_value(&mirror.semantic.provisional_atoms, provisional)? {
+                                issues.push(
+                                    "state_json mirror provisional_atoms differs from \
+                                     provisional_atoms_json"
+                                        .into(),
+                                );
+                            }
+                        }
+                    }
+                    Err(error) => issues.push(format!(
+                        "state_json compatibility mirror is malformed: {error}"
+                    )),
+                }
+            }
+
+            for issue in issues {
+                audit
+                    .mirror_mismatches
+                    .push(format!("session '{session_id}': {issue}"));
+            }
+        }
+        Ok(audit)
+    }
+
     /// Run SQLite and typed-state checks used by the CLI doctor command.
     /// Empty output means healthy.
     pub fn health_check(&self) -> Result<Vec<String>, PersistenceError> {
@@ -1279,6 +1632,142 @@ mod tests {
     use qxfx0_types::{BeliefPolarity, ConceptId, FactId, OpinionCore};
     use std::collections::BTreeSet;
     use std::sync::{Arc, Barrier};
+
+    fn rich_v16_state(session_id: &str) -> SystemState {
+        let packs = qxfx0_semantic::active_pack_set();
+        let mut state = SystemState {
+            session_id: session_id.into(),
+            dialogue: DialogueState {
+                turn_count: 3,
+                history: vec!["a".into(), "b".into(), "c".into()],
+                last_family: qxfx0_types::CanonicalMoveFamily::CMDefine,
+                last_topic: Some("свобода".into()),
+                conversation_state: Some(2),
+                practice_days: BTreeSet::from([20_000, 20_001]),
+                topic_last_practice_day: BTreeMap::from([("свобода".to_string(), 20_001)]),
+                journal: vec![JournalRecord {
+                    turn: 1,
+                    day: 20_000,
+                    topic: Some("свобода".into()),
+                    input: "что такое свобода?".into(),
+                    response: "ответ".into(),
+                    state_digest: "a".repeat(64),
+                    subject_authority: "v1_authority".into(),
+                }],
+                post_crisis_turns: 1,
+            },
+            semantic: SemanticState {
+                pack_set_fingerprint: packs.fingerprint().into(),
+                provisional_atoms: BTreeMap::from([(
+                    "ксеномодус".to_string(),
+                    qxfx0_types::atom::AtomProvisionalMeta {
+                        occurrences: 2,
+                        first_turn: 1,
+                        last_turn: 2,
+                    },
+                )]),
+                ..Default::default()
+            },
+            last_turn_decision: Some(TurnDecision {
+                family: qxfx0_types::CanonicalMoveFamily::CMDefine,
+                force: qxfx0_types::IllocutionaryForce::IFAssert,
+                guard_status: GuardStatus::InvariantOk,
+                legitimacy: 0.75,
+            }),
+            governance_log: GovernanceLog::default(),
+        };
+        state.governance_log.append(GovernanceEvent {
+            turn: 1,
+            event_type: GovernanceEventType::TurnCompleted,
+            family: qxfx0_types::CanonicalMoveFamily::CMDefine,
+            guard_status: GuardStatus::InvariantOk,
+            timestamp: "2026-12-16T00:00:00Z".into(),
+        });
+        assert!(state.validate().is_empty());
+        state
+    }
+
+    fn create_v15_database(path: &Path, state: &SystemState) {
+        let conn = Connection::open(path).unwrap();
+        conn.execute_batch(
+            r#"
+            PRAGMA user_version = 15;
+            CREATE TABLE runtime_sessions (
+                id TEXT PRIMARY KEY,
+                state_json TEXT NOT NULL,
+                last_active TEXT NOT NULL DEFAULT (datetime('now')),
+                turn_count INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE session_graphs (
+                session_id TEXT PRIMARY KEY,
+                atoms_json TEXT NOT NULL,
+                edges_json TEXT NOT NULL,
+                FOREIGN KEY (session_id) REFERENCES runtime_sessions(id) ON DELETE CASCADE
+            );
+            CREATE TABLE session_semantic (
+                session_id TEXT PRIMARY KEY,
+                field_json TEXT NOT NULL,
+                essence_json TEXT NOT NULL,
+                adjunction_json TEXT NOT NULL,
+                commitments_json TEXT,
+                stance_provenance_json TEXT,
+                perspective_json TEXT,
+                thesis_state_json TEXT,
+                essence_v2_json TEXT,
+                blanket_v2_json TEXT,
+                FOREIGN KEY (session_id) REFERENCES runtime_sessions(id) ON DELETE CASCADE
+            );
+            "#,
+        )
+        .unwrap();
+        let state_json = serde_json::to_string(state).unwrap();
+        conn.execute(
+            "INSERT INTO runtime_sessions (id, state_json, turn_count) VALUES (?1, ?2, ?3)",
+            params![
+                state.session_id,
+                state_json,
+                i64::try_from(state.dialogue.turn_count).unwrap()
+            ],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO session_graphs (session_id, atoms_json, edges_json) VALUES (?1, ?2, ?3)",
+            params![
+                state.session_id,
+                serde_json::to_string(&state.semantic.runtime_graph.atoms).unwrap(),
+                serde_json::to_string(&state.semantic.runtime_graph.edges).unwrap()
+            ],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO session_semantic (
+                session_id, field_json, essence_json, adjunction_json,
+                commitments_json, stance_provenance_json, perspective_json,
+                thesis_state_json, essence_v2_json, blanket_v2_json
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            params![
+                state.session_id,
+                serde_json::to_string(&state.semantic.field).unwrap(),
+                serde_json::to_string(&state.semantic.essence).unwrap(),
+                serde_json::to_string(&state.semantic.adjunction).unwrap(),
+                serde_json::to_string(&state.semantic.semantic_commitments).unwrap(),
+                serde_json::to_string(&state.semantic.stance_provenance).unwrap(),
+                serde_json::to_string(&state.semantic.perspective).unwrap(),
+                serde_json::to_string(&state.semantic.thesis_state).unwrap(),
+                state
+                    .semantic
+                    .essence_v2
+                    .as_ref()
+                    .map(|value| serde_json::to_string(value).unwrap()),
+                state
+                    .semantic
+                    .blanket_v2
+                    .as_ref()
+                    .map(|value| serde_json::to_string(value).unwrap()),
+            ],
+        )
+        .unwrap();
+    }
 
     fn qualified_without_counterpoint_state(session_id: &str) -> SystemState {
         let packs = qxfx0_semantic::active_pack_set();
@@ -1396,6 +1885,349 @@ mod tests {
             .unwrap(),
             0
         );
+    }
+
+    #[test]
+    fn v15_fixture_loads_via_fallback_and_backup_restore_upgrades_to_v16() {
+        let directory = backup_test_directory("v15-v16");
+        let source = directory.join("v15-source.db");
+        let backup = directory.join("v15-backup.db");
+        let state = rich_v16_state("v15-session");
+        create_v15_database(&source, &state);
+        let original_state_json: String = Connection::open(&source)
+            .unwrap()
+            .query_row(
+                "SELECT state_json FROM runtime_sessions WHERE id = ?1",
+                [state.session_id.as_str()],
+                |row| row.get(0),
+            )
+            .unwrap();
+
+        // The source must still be v15 when backed up; backup never migrates.
+        Persistence::backup_database(source.to_str().unwrap(), backup.to_str().unwrap()).unwrap();
+        let backup_version: i64 = Connection::open(&backup)
+            .unwrap()
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(backup_version, 15);
+
+        let db = Persistence::open(source.to_str().unwrap()).unwrap();
+        assert_eq!(db.schema_version().unwrap(), 16);
+        let loaded = db.load_state(&state.session_id).unwrap().unwrap();
+        assert_eq!(
+            serde_json::to_value(&loaded).unwrap(),
+            serde_json::to_value(&state).unwrap()
+        );
+        assert_eq!(
+            loaded.semantic.provisional_atoms,
+            state.semantic.provisional_atoms
+        );
+        let audit = db.state_storage_audit().unwrap();
+        assert_eq!(
+            (audit.total_sessions, audit.v16_rows, audit.legacy_rows),
+            (1, 0, 1)
+        );
+        assert!(
+            audit.mirror_mismatches.is_empty(),
+            "{:?}",
+            audit.mirror_mismatches
+        );
+        let migrated_state_json: String = db
+            .conn
+            .query_row(
+                "SELECT state_json FROM runtime_sessions WHERE id = ?1",
+                [state.session_id.as_str()],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(migrated_state_json, original_state_json);
+        drop(db);
+
+        let restored = Persistence::open(backup.to_str().unwrap()).unwrap();
+        assert_eq!(restored.schema_version().unwrap(), 16);
+        let restored_state = restored.load_state(&state.session_id).unwrap().unwrap();
+        assert_eq!(
+            serde_json::to_value(&restored_state).unwrap(),
+            serde_json::to_value(&state).unwrap()
+        );
+        restored
+            .save_state(&state.session_id, &restored_state)
+            .unwrap();
+        let audit = restored.state_storage_audit().unwrap();
+        assert_eq!(
+            (audit.v16_rows, audit.legacy_rows),
+            (1, 0),
+            "the first save after upgrade must populate the v16 columns"
+        );
+        assert!(
+            audit.mirror_mismatches.is_empty(),
+            "{:?}",
+            audit.mirror_mismatches
+        );
+        drop(restored);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn v16_round_trip_dual_write_columns_and_audit_are_consistent() {
+        let db = Persistence::open_memory().unwrap();
+        let state = rich_v16_state("v16-roundtrip");
+        db.save_state(&state.session_id, &state).unwrap();
+        let loaded = db.load_state(&state.session_id).unwrap().unwrap();
+        assert_eq!(
+            serde_json::to_value(&loaded).unwrap(),
+            serde_json::to_value(&state).unwrap()
+        );
+
+        let (
+            dialogue_json,
+            decision_json,
+            governance_json,
+            turn_count,
+            fingerprint,
+            provisional_json,
+        ) = db
+            .conn
+            .query_row(
+                "SELECT r.dialogue_json, r.last_turn_decision_json, r.governance_log_json,
+                        r.turn_count, s.pack_set_fingerprint, s.provisional_atoms_json
+                 FROM runtime_sessions r
+                 JOIN session_semantic s ON s.session_id = r.id
+                 WHERE r.id = ?1",
+                [state.session_id.as_str()],
+                |row| {
+                    Ok((
+                        row.get::<_, Option<String>>(0)?,
+                        row.get::<_, Option<String>>(1)?,
+                        row.get::<_, Option<String>>(2)?,
+                        row.get::<_, i64>(3)?,
+                        row.get::<_, Option<String>>(4)?,
+                        row.get::<_, Option<String>>(5)?,
+                    ))
+                },
+            )
+            .unwrap();
+        assert_eq!(turn_count, 3);
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&dialogue_json.unwrap()).unwrap(),
+            serde_json::to_value(&state.dialogue).unwrap()
+        );
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&decision_json.unwrap()).unwrap(),
+            serde_json::to_value(&state.last_turn_decision).unwrap()
+        );
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&governance_json.unwrap()).unwrap(),
+            serde_json::to_value(&state.governance_log).unwrap()
+        );
+        assert_eq!(
+            fingerprint.as_deref(),
+            Some(state.semantic.pack_set_fingerprint.as_str())
+        );
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&provisional_json.unwrap()).unwrap(),
+            serde_json::to_value(&state.semantic.provisional_atoms).unwrap()
+        );
+
+        let state_json: String = db
+            .conn
+            .query_row(
+                "SELECT state_json FROM runtime_sessions WHERE id = ?1",
+                [state.session_id.as_str()],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let mirror: SystemState = serde_json::from_str(&state_json).unwrap();
+        assert_eq!(
+            serde_json::to_value(&mirror).unwrap(),
+            serde_json::to_value(&state).unwrap()
+        );
+
+        let audit = db.state_storage_audit().unwrap();
+        assert_eq!(
+            (audit.total_sessions, audit.v16_rows, audit.legacy_rows),
+            (1, 1, 0)
+        );
+        assert!(
+            audit.mirror_mismatches.is_empty(),
+            "{:?}",
+            audit.mirror_mismatches
+        );
+    }
+
+    #[test]
+    fn v16_happy_path_load_skips_corrupt_state_json_mirror_but_audit_reports_it() {
+        let db = Persistence::open_memory().unwrap();
+        let state = rich_v16_state("v16-ignored-mirror");
+        db.save_state(&state.session_id, &state).unwrap();
+        db.conn
+            .execute(
+                "UPDATE runtime_sessions SET state_json = ?1 WHERE id = ?2",
+                params!["{not valid json", state.session_id.as_str()],
+            )
+            .unwrap();
+
+        let loaded = db.load_state(&state.session_id).unwrap().unwrap();
+        assert_eq!(
+            serde_json::to_value(&loaded).unwrap(),
+            serde_json::to_value(&state).unwrap()
+        );
+        let audit = db.state_storage_audit().unwrap();
+        assert_eq!((audit.v16_rows, audit.legacy_rows), (1, 0));
+        assert_eq!(
+            audit.mirror_mismatches.len(),
+            1,
+            "{:?}",
+            audit.mirror_mismatches
+        );
+        assert!(audit.mirror_mismatches[0].contains("compatibility mirror is malformed"));
+    }
+
+    #[test]
+    fn v16_audit_reports_mirror_drift_without_affecting_load() {
+        let db = Persistence::open_memory().unwrap();
+        let state = rich_v16_state("v16-mirror-drift");
+        db.save_state(&state.session_id, &state).unwrap();
+        let mut drifted = state.clone();
+        drifted.dialogue.last_topic = Some("дрейф".into());
+        drifted.semantic.provisional_atoms.clear();
+        db.conn
+            .execute(
+                "UPDATE runtime_sessions SET state_json = ?1 WHERE id = ?2",
+                params![
+                    serde_json::to_string(&drifted).unwrap(),
+                    state.session_id.as_str()
+                ],
+            )
+            .unwrap();
+
+        let loaded = db.load_state(&state.session_id).unwrap().unwrap();
+        assert_eq!(loaded.dialogue.last_topic, state.dialogue.last_topic);
+        assert_eq!(
+            loaded.semantic.provisional_atoms,
+            state.semantic.provisional_atoms
+        );
+        let audit = db.state_storage_audit().unwrap();
+        assert_eq!(
+            audit.mirror_mismatches.len(),
+            2,
+            "{:?}",
+            audit.mirror_mismatches
+        );
+        assert!(audit
+            .mirror_mismatches
+            .iter()
+            .any(|issue| issue.contains("mirror dialogue differs")));
+        assert!(audit
+            .mirror_mismatches
+            .iter()
+            .any(|issue| issue.contains("mirror provisional_atoms differs")));
+    }
+
+    #[test]
+    fn v16_corrupt_new_columns_fail_closed() {
+        let db = Persistence::open_memory().unwrap();
+        let state = rich_v16_state("v16-corrupt-column");
+        for (table, column, id_column) in [
+            ("runtime_sessions", "dialogue_json", "id"),
+            ("runtime_sessions", "last_turn_decision_json", "id"),
+            ("runtime_sessions", "governance_log_json", "id"),
+            ("session_semantic", "provisional_atoms_json", "session_id"),
+        ] {
+            db.save_state(&state.session_id, &state).unwrap();
+            db.conn
+                .execute(
+                    &format!("UPDATE {table} SET {column} = ?1 WHERE {id_column} = ?2"),
+                    params!["{not valid json", state.session_id.as_str()],
+                )
+                .unwrap();
+            let error = db.load_state(&state.session_id).unwrap_err();
+            assert!(
+                matches!(error, PersistenceError::Serialization(_)),
+                "{column} must fail closed, got: {error}"
+            );
+        }
+        db.save_state(&state.session_id, &state).unwrap();
+        db.conn
+            .execute(
+                "UPDATE session_semantic SET pack_set_fingerprint = ?1 WHERE session_id = ?2",
+                params!["not-a-fingerprint", state.session_id.as_str()],
+            )
+            .unwrap();
+        let error = db.load_state(&state.session_id).unwrap_err();
+        assert!(
+            matches!(error, PersistenceError::InvalidState(_)),
+            "invalid pack_set_fingerprint must fail closed, got: {error}"
+        );
+    }
+
+    #[test]
+    fn v16_turn_count_column_is_authoritative_and_mismatch_fails() {
+        let db = Persistence::open_memory().unwrap();
+        let state = rich_v16_state("v16-turn-count");
+        db.save_state(&state.session_id, &state).unwrap();
+        db.conn
+            .execute(
+                "UPDATE runtime_sessions SET turn_count = ?1 WHERE id = ?2",
+                params![2_i64, state.session_id.as_str()],
+            )
+            .unwrap();
+        let error = db.load_state(&state.session_id).unwrap_err();
+        assert!(matches!(error, PersistenceError::InvalidState(_)));
+        assert!(
+            error
+                .to_string()
+                .contains("turn_count 2 differs from dialogue_json turn_count 3"),
+            "{error}"
+        );
+        let audit = db.state_storage_audit().unwrap();
+        assert_eq!(
+            audit.mirror_mismatches.len(),
+            1,
+            "{:?}",
+            audit.mirror_mismatches
+        );
+        assert!(audit.mirror_mismatches[0].contains("turn_count"));
+    }
+
+    #[test]
+    fn v16_provisional_atoms_survive_reopen_without_state_json_mirror() {
+        let directory = backup_test_directory("v16-provisional");
+        let path = directory.join("state.db");
+        let state = rich_v16_state("v16-provisional");
+        {
+            let db = Persistence::open(path.to_str().unwrap()).unwrap();
+            db.save_state(&state.session_id, &state).unwrap();
+            db.conn
+                .execute(
+                    "UPDATE runtime_sessions SET state_json = '' WHERE id = ?1",
+                    params![state.session_id.as_str()],
+                )
+                .unwrap();
+        }
+        {
+            let db = Persistence::open(path.to_str().unwrap()).unwrap();
+            let loaded = db.load_state(&state.session_id).unwrap().unwrap();
+            assert_eq!(
+                loaded.semantic.provisional_atoms,
+                state.semantic.provisional_atoms
+            );
+            assert_eq!(
+                serde_json::to_value(&loaded.dialogue).unwrap(),
+                serde_json::to_value(&state.dialogue).unwrap()
+            );
+            assert_eq!(
+                serde_json::to_value(&loaded.last_turn_decision).unwrap(),
+                serde_json::to_value(&state.last_turn_decision).unwrap()
+            );
+            assert_eq!(loaded.governance_log.len(), 1);
+            let audit = db.state_storage_audit().unwrap();
+            assert!(audit
+                .mirror_mismatches
+                .iter()
+                .any(|issue| issue.contains("compatibility mirror is malformed")));
+        }
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]
@@ -1548,6 +2380,19 @@ mod tests {
         Persistence::backup_database(source.to_str().unwrap(), destination.to_str().unwrap())
             .unwrap();
         assert!(destination.is_file());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                std::fs::metadata(&destination)
+                    .unwrap()
+                    .permissions()
+                    .mode()
+                    & 0o777,
+                0o600,
+                "a backup carries the same session data and must be owner-only"
+            );
+        }
         assert!(partial_backups(&directory).is_empty());
 
         let backup = Persistence::open(destination.to_str().unwrap()).unwrap();
@@ -1613,6 +2458,33 @@ mod tests {
         assert_eq!(loaded.session_id, "test");
         assert_eq!(loaded.dialogue.turn_count, 3);
         assert_eq!(loaded.dialogue.history.len(), 2);
+    }
+
+    #[test]
+    fn provisional_atoms_survive_the_normalized_load_path() {
+        let db = Persistence::open_memory().unwrap();
+        let mut state = SystemState {
+            session_id: "provisional-roundtrip".into(),
+            ..Default::default()
+        };
+        state.dialogue.turn_count = 3;
+        state.semantic.provisional_atoms.insert(
+            "ксеномодус".into(),
+            qxfx0_types::atom::AtomProvisionalMeta {
+                occurrences: 2,
+                first_turn: 1,
+                last_turn: 3,
+            },
+        );
+
+        db.save_state(&state.session_id, &state).unwrap();
+        let loaded = db.load_state(&state.session_id).unwrap().unwrap();
+        assert_eq!(
+            loaded.semantic.provisional_atoms, state.semantic.provisional_atoms,
+            "ADR-0045 C1 candidates must survive a fresh process"
+        );
+        assert_eq!(loaded.dialogue.turn_count, 3);
+        assert!(loaded.validate().is_empty());
     }
 
     #[test]
@@ -1710,9 +2582,11 @@ mod tests {
             .unwrap();
         db.conn
             .execute(
-                "UPDATE session_semantic SET perspective_json = ?1 WHERE session_id = ?2",
+                "UPDATE session_semantic SET perspective_json = ?1, pack_set_fingerprint = ?2
+                 WHERE session_id = ?3",
                 params![
                     serde_json::to_string(&corrupt_normalized.semantic.perspective).unwrap(),
+                    corrupt_normalized.semantic.pack_set_fingerprint,
                     normalized_id
                 ],
             )
@@ -1731,7 +2605,7 @@ mod tests {
                 params![
                     legacy_id,
                     serde_json::to_string(&corrupt_legacy).unwrap(),
-                    corrupt_legacy.dialogue.turn_count
+                    corrupt_legacy.dialogue.turn_count as i64
                 ],
             )
             .unwrap();
@@ -2011,7 +2885,7 @@ mod tests {
         db::migrations::apply_migrations(&mut conn).unwrap();
         let db = Persistence { conn };
 
-        assert_eq!(db.schema_version().unwrap(), 15);
+        assert_eq!(db.schema_version().unwrap(), 16);
         let loaded = db.load_state("legacy").unwrap().unwrap();
         assert_eq!(loaded.session_id, "legacy");
         assert_eq!(loaded.dialogue.turn_count, 2);
@@ -2110,7 +2984,7 @@ mod tests {
 
         {
             let db = Persistence::open(path.to_str().unwrap()).unwrap();
-            assert_eq!(db.schema_version().unwrap(), 15);
+            assert_eq!(db.schema_version().unwrap(), 16);
             let loaded = db.load_state("file-legacy").unwrap().unwrap();
             assert_eq!(loaded.dialogue.turn_count, 4);
             let legacy_versions: i64 = db

@@ -1675,25 +1675,47 @@ pub fn run_doctor(db_path: &str) -> DoctorReport {
     let mut report = DoctorReport::default();
 
     match qxfx0_persistence::Persistence::open(db_path) {
-        Ok(db) => match db.health_check() {
-            Ok(violations) => report.checks.push(DoctorCheck {
-                name: "SQLite",
-                passed: violations.is_empty(),
-                details: if violations.is_empty() {
-                    format!(
-                        "schema v{}, quick_check/foreign keys/session states valid",
-                        db.schema_version().unwrap_or_default()
-                    )
-                } else {
-                    violations.join("; ")
-                },
-            }),
-            Err(error) => report.checks.push(DoctorCheck {
-                name: "SQLite",
-                passed: false,
-                details: error.to_string(),
-            }),
-        },
+        Ok(db) => {
+            match db.health_check() {
+                Ok(violations) => report.checks.push(DoctorCheck {
+                    name: "SQLite",
+                    passed: violations.is_empty(),
+                    details: if violations.is_empty() {
+                        format!(
+                            "schema v{}, quick_check/foreign keys/session states valid",
+                            db.schema_version().unwrap_or_default()
+                        )
+                    } else {
+                        violations.join("; ")
+                    },
+                }),
+                Err(error) => report.checks.push(DoctorCheck {
+                    name: "SQLite",
+                    passed: false,
+                    details: error.to_string(),
+                }),
+            }
+            match db.state_storage_audit() {
+                Ok(audit) => report.checks.push(DoctorCheck {
+                    name: "State storage v16",
+                    passed: audit.mirror_mismatches.is_empty(),
+                    details: if audit.mirror_mismatches.is_empty() {
+                        format!(
+                            "{} sessions: {} v16 column rows, {} legacy state_json fallback rows; \
+                             columns match compatibility mirror",
+                            audit.total_sessions, audit.v16_rows, audit.legacy_rows
+                        )
+                    } else {
+                        audit.mirror_mismatches.join("; ")
+                    },
+                }),
+                Err(error) => report.checks.push(DoctorCheck {
+                    name: "State storage v16",
+                    passed: false,
+                    details: error.to_string(),
+                }),
+            }
+        }
         Err(error) => report.checks.push(DoctorCheck {
             name: "SQLite",
             passed: false,
@@ -2724,18 +2746,18 @@ mod tests {
         {
             let db = qxfx0_persistence::Persistence::open(&db_path).expect("open");
             // Use the persistence API to insert a valid row first (so the
-            // table exists), then overwrite the JSON column with garbage
-            // through a side-channel `rusqlite::Connection`.
+            // table exists), then overwrite an authoritative v16 column with
+            // garbage through a side-channel `rusqlite::Connection`.
             db.save_state("corrupt-session", &fresh_state("corrupt-session"))
                 .expect("initial save");
         }
 
-        // Corrupt the JSON column directly.
+        // Corrupt the v16 dialogue column directly.
         {
             use rusqlite::{params, Connection};
             let conn = Connection::open(&db_path).expect("open conn");
             conn.execute(
-                "UPDATE runtime_sessions SET state_json = ?1 WHERE id = ?2",
+                "UPDATE runtime_sessions SET dialogue_json = ?1 WHERE id = ?2",
                 params!["{not valid json", "corrupt-session"],
             )
             .expect("corrupt row");
@@ -2860,7 +2882,23 @@ mod tests {
                 .filter(|check| !check.passed)
                 .collect::<Vec<_>>()
         );
-        assert_eq!(report.checks.len(), 19);
+        assert_eq!(report.checks.len(), 20);
+        assert!(report
+            .checks
+            .iter()
+            .any(|check| check.name == "State storage v16" && check.passed));
+        let storage = report
+            .checks
+            .iter()
+            .find(|check| check.name == "State storage v16")
+            .expect("state storage check");
+        assert!(
+            storage
+                .details
+                .contains("0 sessions: 0 v16 column rows, 0 legacy state_json fallback rows"),
+            "{}",
+            storage.details
+        );
         assert!(report
             .checks
             .iter()

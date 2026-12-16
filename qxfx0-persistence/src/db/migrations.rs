@@ -23,7 +23,11 @@ use rusqlite::{Connection, Result};
 /// Version 15 adds the promotion evaluation ledger (ADR-0043 U5.2): the
 /// corpus-precheck trial rows an `approve` binds to. Same placement,
 /// same rules — opaque details, beside-state, never on the turn path.
-pub const CURRENT_SCHEMA_VERSION: i64 = 15;
+/// Version 16 starts the state-storage split (ADR-0047): dialogue, last turn
+/// decision, governance log, pack fingerprint and provisional atoms get
+/// their own columns. `state_json` stays as a dual-write compatibility
+/// mirror until v17, but v16 loads never parse it for fully migrated rows.
+pub const CURRENT_SCHEMA_VERSION: i64 = 16;
 
 /// Error type for schema compatibility failures.
 #[derive(Debug)]
@@ -62,7 +66,10 @@ CREATE TABLE IF NOT EXISTS runtime_sessions (
     id TEXT PRIMARY KEY,
     state_json TEXT NOT NULL,
     last_active TEXT NOT NULL DEFAULT (datetime('now')),
-    turn_count INTEGER NOT NULL DEFAULT 0
+    turn_count INTEGER NOT NULL DEFAULT 0,
+    dialogue_json TEXT,
+    last_turn_decision_json TEXT,
+    governance_log_json TEXT
 );
 
 CREATE TABLE IF NOT EXISTS session_graphs (
@@ -83,6 +90,8 @@ CREATE TABLE IF NOT EXISTS session_semantic (
     thesis_state_json TEXT,
     essence_v2_json TEXT,
     blanket_v2_json TEXT,
+    pack_set_fingerprint TEXT,
+    provisional_atoms_json TEXT,
     FOREIGN KEY (session_id) REFERENCES runtime_sessions(id) ON DELETE CASCADE
 );
 
@@ -135,6 +144,35 @@ CREATE TABLE IF NOT EXISTS promotion_evaluations (
 /// table (including its historical `started_at` column) and all session rows.
 /// We intentionally leave the old `schema_version` table untouched because
 /// its shape differs between released database generations.
+///
+/// `table` and `column` are compile-time constants from the migration list
+/// below, never caller input, so the formatted PRAGMA/ALTER is not an
+/// injection surface.
+fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool> {
+    let mut statement = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let names = statement.query_map([], |row| row.get::<_, String>(1))?;
+    for name in names {
+        if name? == column {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn add_column_if_missing(
+    conn: &Connection,
+    table: &str,
+    column: &str,
+    definition: &str,
+) -> Result<()> {
+    if !has_column(conn, table, column)? {
+        conn.execute_batch(&format!(
+            "ALTER TABLE {table} ADD COLUMN {column} {definition}"
+        ))?;
+    }
+    Ok(())
+}
+
 pub fn apply_migrations(conn: &mut Connection) -> Result<(), MigrationError> {
     let current_version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     if current_version > CURRENT_SCHEMA_VERSION {
@@ -146,55 +184,20 @@ pub fn apply_migrations(conn: &mut Connection) -> Result<(), MigrationError> {
 
     let tx = conn.transaction()?;
     tx.execute_batch(SCHEMA_V8)?;
-    let has_column = {
-        let mut statement = tx.prepare("PRAGMA table_info(session_semantic)")?;
-        let names = statement
-            .query_map([], |row| row.get::<_, String>(1))?
-            .collect::<Result<Vec<_>>>()?;
-        names.iter().any(|name| name == "stance_provenance_json")
-    };
-    if !has_column {
-        tx.execute_batch("ALTER TABLE session_semantic ADD COLUMN stance_provenance_json TEXT")?;
-    }
-    let has_perspective_column = {
-        let mut statement = tx.prepare("PRAGMA table_info(session_semantic)")?;
-        let names = statement
-            .query_map([], |row| row.get::<_, String>(1))?
-            .collect::<Result<Vec<_>>>()?;
-        names.iter().any(|name| name == "perspective_json")
-    };
-    if !has_perspective_column {
-        tx.execute_batch("ALTER TABLE session_semantic ADD COLUMN perspective_json TEXT")?;
-    }
-    let has_thesis_state_column = {
-        let mut statement = tx.prepare("PRAGMA table_info(session_semantic)")?;
-        let names = statement
-            .query_map([], |row| row.get::<_, String>(1))?
-            .collect::<Result<Vec<_>>>()?;
-        names.iter().any(|name| name == "thesis_state_json")
-    };
-    if !has_thesis_state_column {
-        tx.execute_batch("ALTER TABLE session_semantic ADD COLUMN thesis_state_json TEXT")?;
-    }
-    let has_essence_v2_column = {
-        let mut statement = tx.prepare("PRAGMA table_info(session_semantic)")?;
-        let names = statement
-            .query_map([], |row| row.get::<_, String>(1))?
-            .collect::<Result<Vec<_>>>()?;
-        names.iter().any(|name| name == "essence_v2_json")
-    };
-    if !has_essence_v2_column {
-        tx.execute_batch("ALTER TABLE session_semantic ADD COLUMN essence_v2_json TEXT")?;
-    }
-    let has_blanket_v2_column = {
-        let mut statement = tx.prepare("PRAGMA table_info(session_semantic)")?;
-        let names = statement
-            .query_map([], |row| row.get::<_, String>(1))?
-            .collect::<Result<Vec<_>>>()?;
-        names.iter().any(|name| name == "blanket_v2_json")
-    };
-    if !has_blanket_v2_column {
-        tx.execute_batch("ALTER TABLE session_semantic ADD COLUMN blanket_v2_json TEXT")?;
+    for (table, column, definition) in [
+        ("session_semantic", "stance_provenance_json", "TEXT"),
+        ("session_semantic", "perspective_json", "TEXT"),
+        ("session_semantic", "thesis_state_json", "TEXT"),
+        ("session_semantic", "essence_v2_json", "TEXT"),
+        ("session_semantic", "blanket_v2_json", "TEXT"),
+        // ADR-0047 / schema v16.
+        ("session_semantic", "pack_set_fingerprint", "TEXT"),
+        ("session_semantic", "provisional_atoms_json", "TEXT"),
+        ("runtime_sessions", "dialogue_json", "TEXT"),
+        ("runtime_sessions", "last_turn_decision_json", "TEXT"),
+        ("runtime_sessions", "governance_log_json", "TEXT"),
+    ] {
+        add_column_if_missing(&tx, table, column, definition)?;
     }
     tx.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)?;
     tx.commit()?;

@@ -79,7 +79,7 @@ pub fn raw_session_rows(db: &Path, session: &str) -> Vec<Option<String>> {
     let connection = rusqlite::Connection::open(db).unwrap();
     let runtime = connection
         .query_row(
-            "SELECT state_json FROM runtime_sessions WHERE id = ?1",
+            "SELECT state_json || char(0) || coalesce(dialogue_json, '<null>') || char(0) || coalesce(last_turn_decision_json, '<null>') || char(0) || coalesce(governance_log_json, '<null>') FROM runtime_sessions WHERE id = ?1",
             [session],
             |row| row.get(0),
         )
@@ -93,7 +93,7 @@ pub fn raw_session_rows(db: &Path, session: &str) -> Vec<Option<String>> {
         .unwrap();
     let semantic = connection
         .query_row(
-            "SELECT field_json || char(0) || essence_json || char(0) || adjunction_json || char(0) || coalesce(commitments_json, '') || char(0) || coalesce(stance_provenance_json, '') || char(0) || coalesce(perspective_json, '') || char(0) || coalesce(thesis_state_json, '') FROM session_semantic WHERE session_id = ?1",
+            "SELECT field_json || char(0) || essence_json || char(0) || adjunction_json || char(0) || coalesce(commitments_json, '') || char(0) || coalesce(stance_provenance_json, '') || char(0) || coalesce(perspective_json, '') || char(0) || coalesce(thesis_state_json, '') || char(0) || coalesce(pack_set_fingerprint, '') || char(0) || coalesce(provisional_atoms_json, '') FROM session_semantic WHERE session_id = ?1",
             [session],
             |row| row.get(0),
         )
@@ -107,7 +107,7 @@ pub fn session_turn_count(db: &Path, session: &str) -> usize {
         .query_row(
             "SELECT turn_count FROM runtime_sessions WHERE id = ?1",
             [session],
-            |row| row.get(0),
+            |row| row.get::<_, i64>(0),
         )
-        .unwrap()
+        .unwrap() as usize
 }

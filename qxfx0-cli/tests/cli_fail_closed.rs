@@ -29,7 +29,7 @@ fn invalid_session_ids_fail_without_mutating_a_valid_database() {
 }
 
 #[test]
-fn corrupted_session_json_is_rejected_without_further_mutation() {
+fn corrupted_session_column_is_rejected_without_further_mutation() {
     let dir = TestDir::new("corrupt-session");
     let db = dir.join("state.db");
     assert_success(&turn(&db, SESSION, "что такое память?"));
@@ -37,7 +37,7 @@ fn corrupted_session_json_is_rejected_without_further_mutation() {
     let connection = rusqlite::Connection::open(&db).unwrap();
     connection
         .execute(
-            "UPDATE runtime_sessions SET state_json = ?1 WHERE id = ?2",
+            "UPDATE runtime_sessions SET dialogue_json = ?1 WHERE id = ?2",
             ["{not-valid-json}", SESSION],
         )
         .unwrap();
@@ -52,6 +52,47 @@ fn corrupted_session_json_is_rejected_without_further_mutation() {
     assert_rejected_without_secret(&doctor, SECRET);
     let report: serde_json::Value = serde_json::from_slice(&doctor.stdout).unwrap();
     assert_eq!(report["healthy"], false);
+}
+
+#[test]
+fn doctor_reports_v16_mirror_drift_and_load_skips_the_mirror() {
+    let dir = TestDir::new("v16-mirror-drift");
+    let db = dir.join("state.db");
+    assert_success(&turn(&db, SESSION, "что такое свобода?"));
+
+    let connection = rusqlite::Connection::open(&db).unwrap();
+    connection
+        .execute(
+            "UPDATE runtime_sessions SET state_json = ?1 WHERE id = ?2",
+            ["{not-valid-json}", SESSION],
+        )
+        .unwrap();
+    drop(connection);
+
+    let doctor = run(&db, &["doctor", "--json"]);
+    assert_rejected_without_secret(&doctor, SECRET);
+    let report: serde_json::Value = serde_json::from_slice(&doctor.stdout).unwrap();
+    assert_eq!(report["healthy"], false);
+    let storage = report["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|check| check["name"] == "State storage v16")
+        .expect("doctor reports state storage v16");
+    assert_eq!(storage["passed"], false);
+    assert!(
+        storage["details"]
+            .as_str()
+            .unwrap()
+            .contains("compatibility mirror is malformed"),
+        "{}",
+        storage["details"]
+    );
+
+    // The v16 columns are self-contained: a fresh process still serves a turn,
+    // and its save rewrites the compatibility mirror.
+    assert_success(&turn(&db, SESSION, "что такое свобода?"));
+    assert!(doctor_json(&db)["healthy"].as_bool().unwrap());
 }
 
 #[test]
