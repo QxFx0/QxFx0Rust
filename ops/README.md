@@ -14,6 +14,7 @@ to a private partial file, runs `PRAGMA quick_check`, and atomically renames the
 verified result. Existing destinations are never overwritten.
 
 <!-- qxfx0-current-schema-version: 18 -->
+
 ## Schema v18 legacy normalization (ADR-0048)
 
 Opening a database never parses or backfills legacy `state_json` rows. If any
@@ -37,6 +38,23 @@ while completed batches stay on schema v17 until a rerun finishes the rest and
 applies v18 (removing `state_json`). Rollback from v18 to v17 is supported
 only from a verified backup. A v17 binary refuses a v18 database fail-closed
 (`NewerSchema`).
+
+## Recovery drill (schema v18)
+
+1. Stop every writer (`qxfx0` CLI/serve and the monitor/backup timers).
+2. Preserve the failed database files for diagnosis; never overwrite them.
+3. Create or select a verified backup made with `qxfx0 ... backup <dest>`
+   (backup opens the source read-only and never migrates it).
+4. Restore the backup into place while stopped. If the restored file predates
+   v18 and has pending legacy rows, run `storage normalize-legacy` as above
+   before starting traffic.
+5. Run `qxfx0 --db /var/lib/qxfx0/qxfx0.db doctor --json` and require
+   `healthy=true` (including `State storage v18`).
+6. Restart traffic and check `sessions` / diary verification as needed.
+
+Never restore only a live database's main file without its WAL state; the
+built-in backup command avoids this problem. Rollback from v18 to v17
+requires a verified backup.
 
 ## SQLite writer model
 
@@ -109,24 +127,3 @@ journalctl -u qxfx0-backup.service -u qxfx0-monitor.service
 Journald performs its own rotation. If application logs are redirected to
 `/var/log/qxfx0/*.log`, install `ops/logrotate/qxfx0` under
 `/etc/logrotate.d/qxfx0` and test it with `logrotate --debug`.
-
-## Recovery drill (schema v18)
-
-1. Stop every writer (`qxfx0` CLI/serve and the monitor/backup timers).
-2. Preserve the failed database files for diagnosis; never overwrite them.
-3. Create or select a verified backup made with `qxfx0 ... backup <dest>`
-   (backup opens the source read-only and never migrates it).
-4. Restore the backup into place while stopped. If the restored file predates
-   v18 and has pending legacy rows, run `storage normalize-legacy` as above
-   before starting traffic.
-5. Run `qxfx0 --db /var/lib/qxfx0/qxfx0.db doctor --json` and require
-   `healthy=true` (including `State storage v18`).
-6. Restart traffic and check `sessions` / diary verification as needed.
-
-Never restore only a live database's main file without its WAL state; the
-built-in backup command avoids this problem. Rollback from v18 to v17
-requires a verified backup.
-
-### Thesis projection rollout and schema v10
-
-SQLite schema v10 additively reserves nullable `session_semantic.thesis_state_json`; v9 rows are not rewritten and NULL loads as an empty bounded projection. `ThesisProjectionRollout` is explicit and default-off: `Disabled` preserves the production path, while `Shadow` validates catalog-bound receipts without state mutation. There is deliberately no pipeline or CLI write mode: thesis lifecycle persistence requires a separate policy, retention/export/delete design, and evidence window. User or generated text never creates thesis authority.

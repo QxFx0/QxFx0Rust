@@ -275,6 +275,11 @@ QxFx0 Rust v0.1.1 health check:
   [OK] Curated FactRegistry: 291 curated FactId records re-resolve successfully
   [OK] Perspective boundary: bounded PerspectiveState valid; fact-grounded rollout default is Disabled
   [OK] Stance authority: signed attestation, bounded provenance, and temporal contract versions valid
+  [OK] Self layer V2: conatus builtin weights positive; essence defaults coherent; empty carrier never commits; salience + deliberation builtins coherent
+  [OK] Learning bridge: corroboration ladder bounded; promotion thresholds in range; decay/retire total; no network in the default build
+  [OK] Promotion boundary: gate policy versioned+checksummed; semantic-gain floor in range; lifecycle transitions and release immutability enforceable
+  [OK] Felt evidence: six gates intact; ten-turn floor, two-turn definition, two-topic distinction; recovery literal non-empty
+  [OK] Flip readiness: five rubrics intact; plural sustained sessions; violation bound one below the hysteresis window
   Status: OK
 ```
 
@@ -389,6 +394,86 @@ WAL mode. Use the built-in `backup` command, or stop every writer and copy the
 database together with any `-wal` and `-shm` files.
 
 Session identifiers are part of the persistence boundary: a turn is rejected without mutation if its ID is empty, contains control characters, exceeds 128 characters or differs from the loaded state's ID.
+
+## Schema history
+
+Older schema versions remain readable through additive migrations.
+The current schema is v18; see the migration section above for the
+v16–v18 storage split.
+
+### Schema v10: thesis projection rollout
+
+SQLite schema v10 additively reserves nullable `session_semantic.thesis_state_json`; v9 rows are not rewritten and NULL loads as an empty bounded projection. `ThesisProjectionRollout` is explicit and default-off: `Disabled` preserves the production path, while `Shadow` validates catalog-bound receipts without state mutation. There is deliberately no pipeline or CLI write mode: thesis lifecycle persistence requires a separate policy, retention/export/delete design, and evidence window. User or generated text never creates thesis authority.
+
+### Schema v11/v12: subject-core shadow
+
+Schema v11 adds nullable `session_semantic.essence_v2_json` (the ADR-0043 U2
+V2 subject-core trajectory) and v12 adds `blanket_v2_json` (the U3 structural
+self-blanket record). Both are observational: the pipeline owns their typed
+(fail-closed) decode, they never feed routing, rendering or guard, they are
+excluded from rollout parity checks and from the journal/diary digests, and
+pre-v11/v12 rows load unchanged (NULL means "no shadow state yet").
+
+### Schema v13: learning bridge
+
+Schema v13 adds two beside-the-state tables, `session_bridge_edges` (a
+per-session serialized runtime-edge store) and `session_bridge_quarantine`
+(per-event refused evidence, append-ordered by `(session_id, seq)`). Both are
+owned by the between-turn maintenance path, never the turn path: the bridge's
+reinforce/decay/retire ladder and its quarantine ledger write only through
+`Persistence::{load,save}_bridge_edges` and `enqueue/load/clear_bridge_
+quarantine`, so nothing the bridge stores can render or route. The tables
+have no row on sessions the bridge never touched, so pre-v13 databases open
+unchanged.
+
+### Schema v14: promotion boundary
+
+Schema v14 adds two global tables beside the session state:
+`promotion_overlays` (a content-addressed lifecycle row per version: status
+Draft / Activated / Released with a CHECK constraint, a snapshot id, an
+optional parent version for rollback, a SHA-256 checksum, and an opaque
+overlay JSON) and a one-row `promotion_active` singleton whose pointer may
+only point at a *Released* version. The CLI drives the lifecycle:
+`promotion list/draft/approve/release/rollback` plus `evaluate`
+(persisted corpus-precheck trial), `revalidate` (drift audit), and
+`draft --quarantine` (offline importer feed); `draft` enumerates candidates from
+the bridge's Promoted tier across every session, deduplicated by canonical
+triple (subject, snake-cased `RelationType` slug, object) so a retry is
+idempotent, and gates them with the Haskell-faithful informativeness test —
+not-tautological, not-topic-paraphrase, novel-against the argued-corpus
+baseline, semantic gain ≥ 0.75 (Jaccard of >3-char stop-word-filtered atoms)
+— against a versioned, SHA-checksummed `GatePolicy`. `release` is permanent:
+a Released row's content is frozen (CAS guards against concurrent rewrite
+and the checksum pin rejects mid-lifecycle edits) and rollback only moves
+the singleton pointer to the overlay's parent. The turn path never reads
+either table; a byte-for-byte proof is locked in the U5 corpus-equality test
+(`bridge_sleeps.rs`). A released overlay is a reviewable artifact for the
+operator's editorial admission into the embedded pack — the fingerprint
+mechanism of ADR-0043 law 1 — never a live graph mutation.
+
+### Schema v15: promotion evaluations
+
+Schema v15 adds a third promotion table, `promotion_evaluations`, persisted
+corpus-precheck trials keyed by content-addressed evaluation id (version +
+corpus method + checksum + completed time). The CLI adds
+`promotion evaluate <version> [--topics …]` (structural no-regression
+precheck over the overlay's topics plus the fixed 12-topic set; persisted
+only if it passes its own invariants), `promotion revalidate <version>`
+(report-only drift audit under the current policy and baseline, no row
+touched), and `promotion draft --quarantine <file>` (a screened offline
+importer quarantine mixes into the same snapshot digest as the runtime
+evidence; unresolvable rows are per-line refusals, never silent).
+`promotion approve` binds to the latest trial that passed for the exact
+stored checksum — activation without a prior precheck fails closed, the
+Haskell boundary's prior-evaluation precondition made operational.
+`promotion evaluate-runtime <version>` renders every case topic once
+per arm (pristine snapshot vs snapshot carrying the overlay as held
+positions; the operator database is never mutated): pass means the
+fixed-set regression renders byte-identically with a stable guard.
+`promotion export-pack <version> --out <file>` closes the loop toward
+the pack sources with a Released overlay's predicates as versioned
+machine JSON (provenance chain included); anything but Released is
+refused, and the merge itself stays human.
 
 ## Determinism and observability
 
@@ -579,75 +664,3 @@ provided.
 ## License
 
 MIT
-
-### Thesis projection rollout and schema v10
-
-SQLite schema v10 additively reserves nullable `session_semantic.thesis_state_json`; v9 rows are not rewritten and NULL loads as an empty bounded projection. `ThesisProjectionRollout` is explicit and default-off: `Disabled` preserves the production path, while `Shadow` validates catalog-bound receipts without state mutation. There is deliberately no pipeline or CLI write mode: thesis lifecycle persistence requires a separate policy, retention/export/delete design, and evidence window. User or generated text never creates thesis authority.
-
-### Subject-core shadow and schema v11/v12
-
-Schema v11 adds nullable `session_semantic.essence_v2_json` (the ADR-0043 U2
-V2 subject-core trajectory) and v12 adds `blanket_v2_json` (the U3 structural
-self-blanket record). Both are observational: the pipeline owns their typed
-(fail-closed) decode, they never feed routing, rendering or guard, they are
-excluded from rollout parity checks and from the journal/diary digests, and
-pre-v11/v12 rows load unchanged (NULL means "no shadow state yet").
-
-### Learning bridge and schema v13
-
-Schema v13 adds two beside-the-state tables, `session_bridge_edges` (a
-per-session serialized runtime-edge store) and `session_bridge_quarantine`
-(per-event refused evidence, append-ordered by `(session_id, seq)`). Both are
-owned by the between-turn maintenance path, never the turn path: the bridge's
-reinforce/decay/retire ladder and its quarantine ledger write only through
-`Persistence::{load,save}_bridge_edges` and `enqueue/load/clear_bridge_
-quarantine`, so nothing the bridge stores can render or route. The tables
-have no row on sessions the bridge never touched, so pre-v13 databases open
-unchanged.
-
-### Promotion boundary and schema v14
-
-Schema v14 adds two global tables beside the session state:
-`promotion_overlays` (a content-addressed lifecycle row per version: status
-Draft / Activated / Released with a CHECK constraint, a snapshot id, an
-optional parent version for rollback, a SHA-256 checksum, and an opaque
-overlay JSON) and a one-row `promotion_active` singleton whose pointer may
-only point at a *Released* version. The CLI drives the lifecycle:
-`promotion list/draft/approve/release/rollback` plus `evaluate`
-(persisted corpus-precheck trial), `revalidate` (drift audit), and
-`draft --quarantine` (offline importer feed); `draft` enumerates candidates from
-the bridge's Promoted tier across every session, deduplicated by canonical
-triple (subject, snake-cased `RelationType` slug, object) so a retry is
-idempotent, and gates them with the Haskell-faithful informativeness test —
-not-tautological, not-topic-paraphrase, novel-against the argued-corpus
-baseline, semantic gain ≥ 0.75 (Jaccard of >3-char stop-word-filtered atoms)
-— against a versioned, SHA-checksummed `GatePolicy`. `release` is permanent:
-a Released row's content is frozen (CAS guards against concurrent rewrite
-and the checksum pin rejects mid-lifecycle edits) and rollback only moves
-the singleton pointer to the overlay's parent. The turn path never reads
-either table; a byte-for-byte proof is locked in the U5 corpus-equality test
-(`bridge_sleeps.rs`). A released overlay is a reviewable artifact for the
-operator's editorial admission into the embedded pack — the fingerprint
-mechanism of ADR-0043 law 1 — never a live graph mutation.
-
-Schema v15 adds a third promotion table, `promotion_evaluations`, persisted
-corpus-precheck trials keyed by content-addressed evaluation id (version +
-corpus method + checksum + completed time). The CLI adds
-`promotion evaluate <version> [--topics …]` (structural no-regression
-precheck over the overlay's topics plus the fixed 12-topic set; persisted
-only if it passes its own invariants), `promotion revalidate <version>`
-(report-only drift audit under the current policy and baseline, no row
-touched), and `promotion draft --quarantine <file>` (a screened offline
-importer quarantine mixes into the same snapshot digest as the runtime
-evidence; unresolvable rows are per-line refusals, never silent).
-`promotion approve` binds to the latest trial that passed for the exact
-stored checksum — activation without a prior precheck fails closed, the
-Haskell boundary's prior-evaluation precondition made operational.
-`promotion evaluate-runtime <version>` renders every case topic once
-per arm (pristine snapshot vs snapshot carrying the overlay as held
-positions; the operator database is never mutated): pass means the
-fixed-set regression renders byte-identically with a stable guard.
-`promotion export-pack <version> --out <file>` closes the loop toward
-the pack sources with a Released overlay's predicates as versioned
-machine JSON (provenance chain included); anything but Released is
-refused, and the merge itself stays human.
