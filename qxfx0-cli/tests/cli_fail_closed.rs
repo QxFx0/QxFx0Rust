@@ -52,69 +52,66 @@ fn corrupted_session_column_is_rejected_without_further_mutation() {
     assert_rejected_without_secret(&doctor, SECRET);
     let report: serde_json::Value = serde_json::from_slice(&doctor.stdout).unwrap();
     assert_eq!(report["healthy"], false);
+    let sqlite = report["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|check| check["name"] == "SQLite")
+        .expect("doctor reports SQLite check");
+    assert_eq!(sqlite["passed"], false);
+    assert!(
+        sqlite["details"].as_str().unwrap().contains(SESSION),
+        "doctor SQLite failure must name the session: {}",
+        sqlite["details"]
+    );
+    let storage = report["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|check| check["name"] == "State storage v18")
+        .expect("doctor reports State storage v18 check");
+    assert_eq!(storage["passed"], false);
+    assert!(
+        storage["details"].as_str().unwrap().contains(SESSION),
+        "storage audit must name the session: {}",
+        storage["details"]
+    );
 }
 
 #[test]
-fn doctor_reports_legacy_blobs_and_rewrite_clears_the_v17_storage() {
-    let dir = TestDir::new("v17-legacy-blob");
+fn doctor_reports_v18_storage_and_state_json_column_is_removed() {
+    let dir = TestDir::new("v18-storage");
     let db = dir.join("state.db");
     assert_success(&turn(&db, SESSION, "что такое свобода?"));
 
     let connection = rusqlite::Connection::open(&db).unwrap();
-    let state_json: Option<String> = connection
+    let state_json_columns: i64 = connection
         .query_row(
-            "SELECT state_json FROM runtime_sessions WHERE id = ?1",
-            [SESSION],
+            "SELECT COUNT(*) FROM pragma_table_info('runtime_sessions') WHERE name = 'state_json'",
+            [],
             |row| row.get(0),
         )
         .unwrap();
-    assert!(
-        state_json.is_none(),
-        "v17 must not write the legacy state_json mirror"
+    assert_eq!(
+        state_json_columns, 0,
+        "v18 must not retain the legacy state_json column"
     );
-    connection
-        .execute(
-            "UPDATE runtime_sessions SET state_json = ?1 WHERE id = ?2",
-            ["{not-valid-json}", SESSION],
-        )
-        .unwrap();
     drop(connection);
 
-    // A leftover blob from a legacy row does not affect v17 load or health;
-    // doctor surfaces it as a remaining legacy blob count.
     let report = doctor_json(&db);
     assert_eq!(report["healthy"], true);
     let storage = report["checks"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|check| check["name"] == "State storage v17")
-        .expect("doctor reports state storage v17");
+        .find(|check| check["name"] == "State storage v18")
+        .expect("doctor reports state storage v18");
     assert_eq!(storage["passed"], true);
     assert!(
         storage["details"]
             .as_str()
             .unwrap()
-            .contains("1 sessions: 1 column rows, 0 legacy fallback rows, 1 remaining state_json legacy blobs"),
-        "{}",
-        storage["details"]
-    );
-
-    // Rewriting the row through the normal turn path clears the legacy blob.
-    assert_success(&turn(&db, SESSION, "что такое свобода?"));
-    let report = doctor_json(&db);
-    assert_eq!(report["healthy"], true);
-    let storage = report["checks"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|check| check["name"] == "State storage v17")
-        .expect("doctor reports state storage v17");
-    assert!(
-        storage["details"]
-            .as_str()
-            .unwrap()
-            .contains("0 remaining state_json legacy blobs"),
+            .contains("1 sessions: 1 normalized rows, state_json removed"),
         "{}",
         storage["details"]
     );

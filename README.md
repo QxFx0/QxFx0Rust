@@ -8,7 +8,8 @@ The system is self-contained: it does not call an LLM or an external knowledge s
 
 The CLI is the supported production surface. It includes:
 
-- atomic SQLite persistence and automatic compatibility migration to schema v17;
+- atomic SQLite persistence and automatic compatibility migration to schema v18
+  (pending legacy rows require the explicit offline normalizer);
 - seven-stage turn processing with guard rollback and governance events;
 - a hard crisis gate (Protocol B v1.1) that runs before the length gate,
   returns a deterministic surface with real RU resources (`112`,
@@ -243,9 +244,9 @@ Flip-предложение (`flip-draft` / `flip-verify`, ADR-0043 U6.2) — м
 
 `doctor` is an executable health gate, not an informational banner. It checks:
 
-- SQLite `quick_check`, foreign keys, schema v17, every stored session and
-  authoritative split-column consistency (with legacy fallback and remaining
-  `state_json` blob counts);
+- SQLite `quick_check`, foreign keys, schema v18, every stored session and
+  authoritative split-column consistency (no legacy fallback; pending legacy
+  rows fail closed and must be normalized offline);
 - seed-graph identities, endpoints, indexes and covered topics;
 - concept, fact and active knowledge-pack manifests, hashes and conflicts;
 - FactId-grounded Perspective capacity and curated counterpoint links;
@@ -259,8 +260,8 @@ It exits non-zero if any check fails:
 
 ```text
 QxFx0 Rust v0.1.1 health check:
-  [OK] SQLite: schema v17, quick_check/foreign keys/session states valid
-  [OK] State storage v17: 0 sessions: 0 column rows, 0 legacy fallback rows, 0 remaining state_json legacy blobs
+  [OK] SQLite: schema v18, quick_check/foreign keys/session states valid
+  [OK] State storage v18: 0 sessions: 0 normalized rows, state_json removed
   [OK] Performance diagnostics: opt-in qxfx0.turn-diagnostics.v1 records stage timing, SQLite write-lock/commit timing, and host metadata outside session state
   [OK] Seed graph: 207 atoms, 346 relations, 141 covered topics
   [OK] Content plan assets: recognition_topics_total=141, content_predicates_total=291, argued_topics_admitted=141, argued_predicates_admitted=141, profile_enabled=audited_v1
@@ -326,22 +327,60 @@ target/release/qxfx0 renderer-audit --opening-words 3 --json
 
 ## SQLite migration, backup and recovery
 
-The database is upgraded automatically on open. Migrations are idempotent and transactional (current version: v17). Schema v16 moved `dialogue`, `last_turn_decision`, `governance_log`, `pack_set_fingerprint` and `provisional_atoms` into authoritative columns (`dialogue_json`, `last_turn_decision_json`, `governance_log_json`, `pack_set_fingerprint`, `provisional_atoms_json`); v17 removes the dual-write compatibility mirror: `save_state` no longer writes `state_json`, rewriting a legacy row clears its blob, and `state_json` becomes nullable. Rows that still lack a split column fall back lazily to `state_json` until rewritten; `doctor` reports how many legacy blobs remain. Rollback from v17 to v15 requires a backup. The migration supports the historical `runtime_sessions` layout (including `started_at`) and deliberately leaves the legacy `schema_version` table untouched. File databases use WAL, foreign keys, a five-second busy timeout and `synchronous=NORMAL`.
+The database is upgraded automatically on open for fresh databases and for
+v15/v16/v17 databases whose rows are already normalized (current version: v18).
+Migrations are idempotent and transactional. Schema v16 moved `dialogue`,
+`last_turn_decision`, `governance_log`, `pack_set_fingerprint` and
+`provisional_atoms` into authoritative columns (`dialogue_json`,
+`last_turn_decision_json`, `governance_log_json`, `pack_set_fingerprint`,
+`provisional_atoms_json`); v17 stopped writing the `state_json` compatibility
+mirror; v18 physically removes `state_json` and rebuilds `runtime_sessions`
+with the three runtime split columns `NOT NULL`. The migration preserves the
+historical `started_at` column, normalized child rows, foreign keys and the
+legacy `schema_version` table.
+
+Opening a database never parses or backfills legacy `state_json` blobs. If any
+v15/v16/v17 row still lacks a split column or a normalized child row, `open`,
+`turn`, `serve` and `doctor` fail closed with `LegacyRowsPending` and leave
+`user_version` and the schema unchanged. Stop every writer, create a verified
+backup, and normalize the legacy rows offline before upgrading:
+
+```bash
+cargo run --locked -p qxfx0-cli -- --db qxfx0.db backup qxfx0-before-v18.db
+cargo run --locked -p qxfx0-cli -- --db qxfx0.db storage normalize-legacy --dry-run
+cargo run --locked -p qxfx0-cli -- --db qxfx0.db storage normalize-legacy --batch-size 100
+cargo run --locked -p qxfx0-cli -- --db qxfx0.db doctor --json
+```
+
+`--dry-run` is strictly read-only: it classifies rows and reports corruption
+issues without applying migrations. The normalizer is resumable and processes
+pending sessions in bounded transactions (`--batch-size` 1..=1000, default
+100): each row is loaded through the existing fallback, validated, written to
+all five authoritative columns (restoring missing `session_graphs` and
+`session_semantic` rows for `state_json`-only rows), and its blob is cleared; a
+failing batch rolls back only that batch, names the session and leaves
+completed batches on schema v17 for a rerun. When no pending rows remain it
+completes the v18 migration. Rollback from v18 to v17 requires a verified
+backup; a v17 binary refuses a v18 database fail-closed. The migration
+supports the historical `runtime_sessions` layout (including `started_at`) and
+deliberately leaves the legacy `schema_version` table untouched. File
+databases use WAL, foreign keys, a five-second busy timeout and
+`synchronous=NORMAL`.
 
 Back up before upgrading a valuable database. The built-in command opens the
 source read-only, uses SQLite's online backup API, verifies the partial copy,
 and refuses to overwrite an existing destination:
 
 ```bash
-cargo run --locked -p qxfx0-cli -- --db qxfx0.db backup qxfx0-before-v7.db
-cargo run --locked -p qxfx0-cli -- --db qxfx0-before-v7.db doctor
+cargo run --locked -p qxfx0-cli -- --db qxfx0.db backup qxfx0-before-v18.db
+cargo run --locked -p qxfx0-cli -- --db qxfx0-before-v18.db doctor
 ```
 
 If the migration or health check fails, keep the failed database for diagnosis and restore the backup while QxFx0 is stopped:
 
 ```bash
 mv qxfx0.db qxfx0.failed.db
-cp qxfx0-before-v7.db qxfx0.db
+cp qxfx0-before-v18.db qxfx0.db
 cargo run --locked -p qxfx0-cli -- --db qxfx0.db doctor
 ```
 
@@ -440,12 +479,14 @@ python3 scripts/check_ops_assets.py
 
 `scripts/check_quality_gates.py` is a permanent release gate against the
 release binary: it requires every audited topic to render uniquely with zero
-repeated sentences, and verifies schema v17 storage (`state_json` is NULL for
-new rows, leftover legacy blobs are reported by `doctor` and cleared on
-rewrite). `scripts/check_ops_assets.py` statically verifies operational shell
-syntax, systemd hardening, timer wiring and workflow checkout credential
-hygiene. CI also runs the crisis precision/recall corpus gate and the seeded
-dialogue replay gate explicitly.
+repeated sentences, verifies schema v18 storage (`state_json` removed, split
+columns `NOT NULL`, doctor `State storage v18`), and exercises the offline
+legacy normalizer (`doctor` refuses a pending v17 row, `--dry-run` is
+read-only, batched normalization completes v18 and restores child rows).
+`scripts/check_ops_assets.py` statically verifies operational shell syntax,
+systemd hardening, timer wiring and workflow checkout credential hygiene. CI
+also runs the crisis precision/recall corpus gate and the seeded dialogue
+replay gate explicitly.
 
 The release gate also runs all six ResponsePlan V2 contract gates, verifies
 the explicit authority trace path and executes the positive/negative
@@ -460,14 +501,17 @@ each semantic contract. The commands above are the authoritative release gate.
 
 ### Acceptance tests
 
-The regular workspace test command above includes the short black-box CLI
-acceptance tests (`cli_backup_recovery`, `cli_fail_closed`, and the short test
-in `cli_restart_soak`). They are non-ignored, so PR CI runs them without a
-second acceptance-only test pass. Run just that short set locally with:
+The regular workspace test command above includes the black-box CLI
+acceptance tests (`cli_backup_recovery`, `cli_fail_closed`, `cli_provisional`,
+`cli_storage_v18`, and the short test in `cli_restart_soak`). They are
+non-ignored, so PR CI runs them without a second acceptance-only test pass.
+Run just that set locally with:
 
 ```bash
 cargo test --locked -p qxfx0-cli --test cli_backup_recovery
 cargo test --locked -p qxfx0-cli --test cli_fail_closed
+cargo test --locked -p qxfx0-cli --test cli_provisional
+cargo test --locked -p qxfx0-cli --test cli_storage_v18
 cargo test --locked -p qxfx0-cli --test cli_restart_soak restart_load_acceptance_is_deterministic_across_twin_databases -- --exact
 ```
 

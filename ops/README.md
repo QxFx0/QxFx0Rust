@@ -6,13 +6,38 @@ The supported operational checks are built into the `qxfx0` binary:
 qxfx0 --db /var/lib/qxfx0/qxfx0.db doctor --json
 qxfx0 --db /var/lib/qxfx0/qxfx0.db metrics
 qxfx0 --db /var/lib/qxfx0/qxfx0.db backup /var/backups/qxfx0/manual.db
+qxfx0 --db /var/lib/qxfx0/qxfx0.db storage normalize-legacy --dry-run
 ```
 
 `backup` uses SQLite's online backup API. It opens the source read-only, writes
 to a private partial file, runs `PRAGMA quick_check`, and atomically renames the
 verified result. Existing destinations are never overwritten.
 
-<!-- qxfx0-current-schema-version: 17 -->
+<!-- qxfx0-current-schema-version: 18 -->
+## Schema v18 legacy normalization (ADR-0048)
+
+Opening a database never parses or backfills legacy `state_json` rows. If any
+v15/v16/v17 row lacks a v16 split column or normalized child row, `open`,
+`turn`, `serve` and `doctor` fail closed with a pending count and the exact
+command below; the schema and `user_version` stay unchanged. Stop every
+writer, create and verify a backup, then normalize offline:
+
+```bash
+qxfx0 --db /var/lib/qxfx0/qxfx0.db backup /var/backups/qxfx0/pre-v18.db
+qxfx0 --db /var/lib/qxfx0/qxfx0.db storage normalize-legacy --dry-run
+qxfx0 --db /var/lib/qxfx0/qxfx0.db storage normalize-legacy --batch-size 100
+qxfx0 --db /var/lib/qxfx0/qxfx0.db doctor --json
+```
+
+`--dry-run` is read-only and reports `schema_version`, `total`, `normalized`,
+`pending_legacy` and `issues`. The normalizer is idempotent and resumable:
+each batch is one transaction (`--batch-size` 1..=1000, default 100); on
+failure only the failing batch rolls back and the error names the session id,
+while completed batches stay on schema v17 until a rerun finishes the rest and
+applies v18 (removing `state_json`). Rollback from v18 to v17 is supported
+only from a verified backup. A v17 binary refuses a v18 database fail-closed
+(`NewerSchema`).
+
 ## SQLite writer model
 
 Deploy exactly one QxFx0 writer process per database. A process may serve many
@@ -85,12 +110,22 @@ Journald performs its own rotation. If application logs are redirected to
 `/var/log/qxfx0/*.log`, install `ops/logrotate/qxfx0` under
 `/etc/logrotate.d/qxfx0` and test it with `logrotate --debug`.
 
-## Recovery drill
+## Recovery drill (schema v18)
 
-Stop every writer, preserve the failed file for diagnosis, copy a verified
-backup into place, and run `doctor` before restarting traffic. Never restore
-only a live database's main file without its WAL state; the built-in backup
-command avoids this problem.
+1. Stop every writer (`qxfx0` CLI/serve and the monitor/backup timers).
+2. Preserve the failed database files for diagnosis; never overwrite them.
+3. Create or select a verified backup made with `qxfx0 ... backup <dest>`
+   (backup opens the source read-only and never migrates it).
+4. Restore the backup into place while stopped. If the restored file predates
+   v18 and has pending legacy rows, run `storage normalize-legacy` as above
+   before starting traffic.
+5. Run `qxfx0 --db /var/lib/qxfx0/qxfx0.db doctor --json` and require
+   `healthy=true` (including `State storage v18`).
+6. Restart traffic and check `sessions` / diary verification as needed.
+
+Never restore only a live database's main file without its WAL state; the
+built-in backup command avoids this problem. Rollback from v18 to v17
+requires a verified backup.
 
 ### Thesis projection rollout and schema v10
 

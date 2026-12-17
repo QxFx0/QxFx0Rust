@@ -10,19 +10,33 @@ fn provisional_sightings_survive_separate_cli_processes() {
     assert_success(&turn(&db, "provisional", "ксеномодус это важно"));
     assert_success(&turn(&db, "provisional", "ксеномодус снова здесь"));
 
-    // v17 writes the split columns without the legacy state_json mirror; a
-    // fresh CLI process must load the candidate from those columns alone.
+    // v18 physically removes the legacy state_json column and makes the
+    // authoritative split columns NOT NULL; a fresh CLI process must load
+    // the provisional candidate from those columns alone.
     let connection = rusqlite::Connection::open(&db).unwrap();
-    let state_json: Option<String> = connection
+    let state_json_columns: i64 = connection
         .query_row(
-            "SELECT state_json FROM runtime_sessions WHERE id = ?1",
-            ["provisional"],
+            "SELECT COUNT(*) FROM pragma_table_info('runtime_sessions') WHERE name = 'state_json'",
+            [],
             |row| row.get(0),
         )
         .unwrap();
-    assert!(
-        state_json.is_none(),
-        "v17 must not write the legacy state_json mirror"
+    assert_eq!(
+        state_json_columns, 0,
+        "v18 must remove the legacy state_json column"
+    );
+    let not_null_split_columns: i64 = connection
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('runtime_sessions')
+             WHERE name IN ('dialogue_json', 'last_turn_decision_json', 'governance_log_json')
+               AND \"notnull\" = 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        not_null_split_columns, 3,
+        "v18 must make the runtime split columns NOT NULL"
     );
     drop(connection);
     assert_success(&turn(&db, "provisional", "что такое свобода?"));

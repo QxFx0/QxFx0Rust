@@ -79,7 +79,7 @@ pub fn raw_session_rows(db: &Path, session: &str) -> Vec<Option<String>> {
     let connection = rusqlite::Connection::open(db).unwrap();
     let runtime = connection
         .query_row(
-            "SELECT coalesce(state_json, '<null>') || char(0) || coalesce(dialogue_json, '<null>') || char(0) || coalesce(last_turn_decision_json, '<null>') || char(0) || coalesce(governance_log_json, '<null>') FROM runtime_sessions WHERE id = ?1",
+            "SELECT coalesce(dialogue_json, '<null>') || char(0) || coalesce(last_turn_decision_json, '<null>') || char(0) || coalesce(governance_log_json, '<null>') FROM runtime_sessions WHERE id = ?1",
             [session],
             |row| row.get(0),
         )

@@ -1,6 +1,6 @@
 # ADR-0047: State storage v16 — убрать дублирование `SystemState` в `state_json`
 
-- Status: accepted — schema v16 landed 2026-12-16; v17 mirror removal landed 2026-12-16
+- Status: accepted — schema v16 landed 2026-12-16; v17 mirror removal landed 2026-12-16; v18 `state_json` removal landed 2026-12-17 (ADR-0048)
 - Date: 2026-12-16
 - Relates to: ADR-0043 (U1/U2/U3), ADR-0045 (C1, `provisional_atoms`)
 

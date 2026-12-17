@@ -941,3 +941,49 @@ builtin и calibrated ровно chance (25/50 оба набора), раунд 
   census, quality gates, crisis corpus, 30-turn soak и offline
   `cargo deny check` зелёные; `cargo audit` в этой среде упирается в
   сетевой fetch advisory-DB.
+
+### 2026-12-17 milestone: schema v18, offline legacy normalization, restore drill
+
+- **Schema v18 (ADR-0048).** `state_json` физически удалён из
+  `runtime_sessions`; таблица пересобирается с `dialogue_json`,
+  `last_turn_decision_json`, `governance_log_json` `NOT NULL`, сохраняя
+  исторический `started_at`, нормализованные дочерние строки, внешние
+  ключи и legacy-таблицу `schema_version`. `save_state`/`load_state`
+  больше не содержат compatibility mirror и lazy fallback.
+- **Fail-closed preflight.** `open`/`turn`/`serve`/`doctor` не парсят и не
+  backfill'ят legacy-блобы: лёгкий SQL-preflight при
+  `user_version < 18` при pending-строках (NULL split-колонка или
+  отсутствующая `session_graphs`/`session_semantic`) возвращает
+  `LegacyRowsPending { count }` и откатывает транзакцию без изменения
+  схемы/`user_version`. `doctor` показывает failed
+  `State storage v18` с числом строк, командой `backup` и
+  `storage normalize-legacy`, а не общий «SQLite failed».
+- **Offline normalizer.** `qxfx0 --db <path> storage normalize-legacy
+  [--dry-run] [--batch-size N]` (`N` 1..=1000, default 100):
+  `--dry-run` строго read-only (и отклоняет невалидный `--batch-size` до
+  открытия БД) и печатает `schema_version`/`total`/`normalized`/
+  `pending_legacy`/`issues`; обычный режим идемпотентно нормализует
+  pending-сессии пакетными транзакциями, восстанавливает отсутствующие
+  дочерние строки для `state_json`-only баз и после `pending_legacy == 0`
+  применяет v18. Ошибка пакета откатывает только его, называет сессию и
+  оставляет завершённые пакеты на v17 для повторного запуска. Повреждённый
+  blob/JSON отказывает fail-closed без удаления строки.
+- **Audit/gates.** `doctor` v18: `State storage v18: N sessions: M
+  normalized rows, state_json removed`. `scripts/check_quality_gates.py`
+  проверяет fresh v18 (нет `state_json`, split-колонки `NOT NULL`,
+  `quick_check`/FK), fail-closed `doctor` на pending v17, read-only
+  `--dry-run` (digest базы не меняется), пакетную нормализацию 17→18 с
+  восстановлением дочерних строк. Маркер `ops/README.md` = 18.
+- **Restore drill (сценарий 11).**
+  `qxfx0-cli/tests/cli_storage_v18.rs::backup_of_legacy_v15_source_restores_normalizes_and_matches_replay`:
+  `backup` открывает legacy v15 state-only базу read-only и не мигрирует
+  её; restore-копия проходит `--dry-run` и `storage normalize-legacy` до
+  v18 с сохранением `started_at`; `sessions`, state digest, продолжение
+  хода и детерминированный `export` + `verify-diary` совпадают с
+  источником. Runbook: остановить всех писателей → сохранить сбойную
+  базу → `backup`/проверенный бэкап → restore при остановленных писателях
+  → при необходимости `storage normalize-legacy --dry-run` и
+  `storage normalize-legacy --batch-size 100` → `doctor --json` с
+  `healthy=true` и `State storage v18` → запуск трафика.
+- **Rollback.** v18 → v17 только из проверенного бэкапа; бинарник v17
+  отказывает v18-базе fail-closed (`NewerSchema`).

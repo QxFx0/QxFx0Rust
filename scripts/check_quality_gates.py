@@ -7,11 +7,13 @@ relying only on unit tests:
 1. Renderer diversity (`renderer-audit --opening-words 3 --json`):
    every audited topic renders a ready, unblocked plan with a unique
    response, a unique opening and zero repeated sentences.
-2. Schema v17 state storage: a fresh database opens at schema version 17,
-   the first turn writes authoritative split columns with `state_json IS
-   NULL`, `doctor --json` reports the v17 storage check, a leftover
-   `state_json` blob is surfaced as a legacy blob (not a failure), and the
-   next turn rewrite clears it.
+2. Schema v18 state storage: a fresh database opens at schema version 18,
+   the legacy `state_json` column is physically removed, split columns are
+   NOT NULL and populated, and `doctor --json` reports the v18 storage check.
+3. Offline legacy normalization (ADR-0048): a pending v17 row fails `doctor`
+   closed with the offline command, `storage normalize-legacy --dry-run`
+   classifies it read-only, and `storage normalize-legacy --batch-size N`
+   restores the normalized tables and completes schema v18.
 
 Usage:
     python3 scripts/check_quality_gates.py [--binary target/release/qxfx0]
@@ -20,6 +22,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import pathlib
 import sqlite3
@@ -29,7 +32,7 @@ import tempfile
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_BINARY = REPO_ROOT / "target" / "release" / "qxfx0"
-CURRENT_SCHEMA_VERSION = 17
+CURRENT_SCHEMA_VERSION = 18
 
 
 def fail(message: str) -> None:
@@ -113,7 +116,43 @@ def doctor_json(binary: pathlib.Path, db: pathlib.Path) -> dict:
         raise AssertionError("unreachable")
 
 
-def check_doctor(binary: pathlib.Path, db: pathlib.Path, expected_blobs: int) -> None:
+def verify_v18_schema(db: pathlib.Path) -> None:
+    connection = sqlite3.connect(db)
+    try:
+        version = connection.execute("PRAGMA user_version").fetchone()[0]
+        if version != CURRENT_SCHEMA_VERSION:
+            fail(f"database schema version is {version}, expected {CURRENT_SCHEMA_VERSION}")
+        columns = connection.execute("PRAGMA table_info('runtime_sessions')").fetchall()
+        names = {column[1] for column in columns}
+        if "state_json" in names:
+            fail("runtime_sessions.state_json must be removed in schema v18")
+        for column in (
+            "dialogue_json",
+            "last_turn_decision_json",
+            "governance_log_json",
+        ):
+            row = connection.execute(
+                "SELECT \"notnull\" FROM pragma_table_info('runtime_sessions') WHERE name = ?",
+                (column,),
+            ).fetchone()
+            if not row or row[0] != 1:
+                fail(f"runtime_sessions.{column} must be NOT NULL in schema v18")
+        quick_check = connection.execute("PRAGMA quick_check").fetchall()
+        if quick_check != [("ok",)]:
+            fail(f"quick_check failed: {quick_check}")
+        violations = connection.execute("PRAGMA foreign_key_check").fetchall()
+        if violations:
+            fail(f"database has foreign-key violations: {violations}")
+    finally:
+        connection.close()
+
+
+def check_doctor_v18(
+    binary: pathlib.Path,
+    db: pathlib.Path,
+    expected_sessions: int,
+    expected_normalized: int,
+) -> None:
     report = doctor_json(binary, db)
     if report.get("healthy") is not True:
         fail(f"doctor is unhealthy: {json.dumps(report, ensure_ascii=False)}")
@@ -123,88 +162,235 @@ def check_doctor(binary: pathlib.Path, db: pathlib.Path, expected_blobs: int) ->
         fail(f"doctor SQLite check failed: {sqlite_check}")
     if f"schema v{CURRENT_SCHEMA_VERSION}" not in sqlite_check.get("details", ""):
         fail(f"doctor SQLite check does not report schema v{CURRENT_SCHEMA_VERSION}: {sqlite_check}")
-    storage = checks.get("State storage v17")
+    storage = checks.get("State storage v18")
     if not storage or storage.get("passed") is not True:
-        fail(f"doctor State storage v17 check failed: {storage}")
+        fail(f"doctor State storage v18 check failed: {storage}")
     details = storage.get("details", "")
     expected = (
-        f"1 sessions: 1 column rows, 0 legacy fallback rows, "
-        f"{expected_blobs} remaining state_json legacy blobs"
+        f"{expected_sessions} sessions: {expected_normalized} normalized rows, "
+        "state_json removed"
     )
     if expected not in details:
-        fail(f"doctor State storage v17 details are unexpected:\n  got:      {details}\n  expected: {expected}")
+        fail(
+            f"doctor State storage v18 details are unexpected:\n"
+            f"  got:      {details}\n"
+            f"  expected: {expected}"
+        )
 
 
-def check_state_storage_v17(binary: pathlib.Path, db: pathlib.Path) -> None:
+def check_state_storage_v18(binary: pathlib.Path, db: pathlib.Path) -> None:
     run_checked(
         binary,
         ["--db", str(db), "--session-id", "quality-gate", "turn", "что такое свобода?"],
     )
-
+    verify_v18_schema(db)
     connection = sqlite3.connect(db)
     try:
-        version = connection.execute("PRAGMA user_version").fetchone()[0]
-        if version != CURRENT_SCHEMA_VERSION:
-            fail(f"fresh database schema version is {version}, expected {CURRENT_SCHEMA_VERSION}")
-        not_null = connection.execute(
-            "SELECT \"notnull\" FROM pragma_table_info('runtime_sessions') WHERE name = 'state_json'"
-        ).fetchone()
-        if not not_null or not_null[0] != 0:
-            fail("runtime_sessions.state_json must be nullable in schema v17")
         row = connection.execute(
-            "SELECT state_json, dialogue_json, last_turn_decision_json, governance_log_json "
+            "SELECT dialogue_json, last_turn_decision_json, governance_log_json "
             "FROM runtime_sessions WHERE id = 'quality-gate'"
         ).fetchone()
         if row is None:
             fail("quality-gate session row was not persisted")
-        if row[0] is not None:
-            fail("schema v17 save wrote a non-NULL state_json mirror")
-        if any(value is None for value in row[1:]):
-            fail(f"schema v17 save left a split column NULL: {row[1:]}")
+        if any(value is None for value in row):
+            fail(f"schema v18 save left a split column NULL: {row}")
         semantic = connection.execute(
             "SELECT pack_set_fingerprint, provisional_atoms_json "
             "FROM session_semantic WHERE session_id = 'quality-gate'"
         ).fetchone()
         if semantic is None or any(value is None for value in semantic):
-            fail(f"schema v17 save left a semantic split column NULL: {semantic}")
-        violations = connection.execute("PRAGMA foreign_key_check").fetchall()
-        if violations:
-            fail(f"fresh database has foreign-key violations: {violations}")
+            fail(f"schema v18 save left a semantic split column NULL: {semantic}")
+        graph = connection.execute(
+            "SELECT atoms_json, edges_json FROM session_graphs WHERE session_id = 'quality-gate'"
+        ).fetchone()
+        if graph is None:
+            fail("schema v18 save did not persist session_graphs")
     finally:
         connection.close()
 
-    check_doctor(binary, db, expected_blobs=0)
+    check_doctor_v18(binary, db, expected_sessions=1, expected_normalized=1)
+    print(
+        "quality-gates: state storage v18 OK "
+        "(state_json removed, split columns NOT NULL, v18 audit clean)"
+    )
 
+
+def check_pending_legacy_normalization(binary: pathlib.Path, db: pathlib.Path) -> None:
+    legacy_state = {
+        "session_id": "quality-legacy",
+        "dialogue": {
+            "turn_count": 0,
+            "history": [],
+            "last_family": "CMGround",
+            "last_topic": None,
+        },
+        "semantic": {
+            "field": {
+                "resonance": 0.5,
+                "atmosphere": {"valence": 0.0, "arousal": 0.4},
+                "confidence": 0.5,
+                "consolidation": 0.5,
+                "counterfactual": 0.5,
+            },
+            "runtime_graph": {
+                "atoms": {},
+                "edges": [],
+                "edges_from": {},
+                "edges_to": {},
+            },
+            "semantic_commitments": None,
+            "essence": {},
+            "adjunction": {
+                "holistic_value": 0.5,
+                "formal_value": 0.5,
+                "reconciled_value": 0.5,
+                "holistic_dominant": False,
+            },
+            "perspective": {
+                "opinions": {},
+                "episodes": [],
+                "next_episode_id": 0,
+            },
+        },
+        "last_turn_decision": None,
+        "governance_log": {"events": []},
+    }
     connection = sqlite3.connect(db)
     try:
+        connection.executescript(
+            """
+            PRAGMA user_version = 17;
+            CREATE TABLE runtime_sessions (
+                id TEXT PRIMARY KEY,
+                state_json TEXT,
+                last_active TEXT NOT NULL DEFAULT (datetime('now')),
+                turn_count INTEGER NOT NULL DEFAULT 0,
+                dialogue_json TEXT,
+                last_turn_decision_json TEXT,
+                governance_log_json TEXT
+            );
+            CREATE TABLE session_graphs (
+                session_id TEXT PRIMARY KEY,
+                atoms_json TEXT NOT NULL,
+                edges_json TEXT NOT NULL,
+                FOREIGN KEY (session_id) REFERENCES runtime_sessions(id) ON DELETE CASCADE
+            );
+            CREATE TABLE session_semantic (
+                session_id TEXT PRIMARY KEY,
+                field_json TEXT NOT NULL,
+                essence_json TEXT NOT NULL,
+                adjunction_json TEXT NOT NULL,
+                commitments_json TEXT,
+                stance_provenance_json TEXT,
+                perspective_json TEXT,
+                thesis_state_json TEXT,
+                essence_v2_json TEXT,
+                blanket_v2_json TEXT,
+                pack_set_fingerprint TEXT,
+                provisional_atoms_json TEXT,
+                FOREIGN KEY (session_id) REFERENCES runtime_sessions(id) ON DELETE CASCADE
+            );
+            """
+        )
         connection.execute(
-            "UPDATE runtime_sessions SET state_json = ? WHERE id = 'quality-gate'",
-            ("{not-valid-json}",),
+            "INSERT INTO runtime_sessions (id, state_json, turn_count) VALUES (?, ?, 0)",
+            ("quality-legacy", json.dumps(legacy_state)),
         )
         connection.commit()
     finally:
         connection.close()
 
-    check_doctor(binary, db, expected_blobs=1)
+    original_digest = hashlib.sha256(db.read_bytes()).hexdigest()
 
-    run_checked(
-        binary,
-        ["--db", str(db), "--session-id", "quality-gate", "turn", "что такое свобода?"],
+    doctor = subprocess.run(
+        [str(binary), "--db", str(db), "doctor", "--json"],
+        capture_output=True,
+        text=True,
     )
+    if doctor.returncode == 0:
+        fail("doctor must fail closed on a pending legacy row")
+    if hashlib.sha256(db.read_bytes()).hexdigest() != original_digest:
+        fail("failed doctor mutated the pending legacy database")
+    try:
+        report = json.loads(doctor.stdout)
+    except json.JSONDecodeError as error:
+        fail(f"pending doctor --json did not emit valid JSON: {error}\n{doctor.stdout}")
+        raise AssertionError("unreachable")
+    if report.get("healthy") is not False:
+        fail(f"pending doctor unexpectedly healthy: {report}")
+    checks = report.get("checks", [])
+    if any(check.get("name") == "SQLite" for check in checks):
+        fail("pending legacy rows must not be reported as a generic SQLite failure")
+    storage = next(
+        (check for check in checks if check.get("name") == "State storage v18"), None
+    )
+    if not storage or storage.get("passed") is not False:
+        fail(f"pending doctor must fail State storage v18: {storage}")
+    details = storage.get("details", "")
+    if "1 legacy session row(s) pending offline normalization" not in details:
+        fail(f"pending doctor did not report the pending count: {details}")
+    if "storage normalize-legacy" not in details:
+        fail(f"pending doctor did not name storage normalize-legacy: {details}")
+
+    dry_run = run_checked(binary, ["--db", str(db), "storage", "normalize-legacy", "--dry-run"])
+    try:
+        dry = json.loads(dry_run.stdout)
+    except json.JSONDecodeError as error:
+        fail(f"normalize-legacy --dry-run did not emit JSON: {error}")
+    expected_dry = {
+        "schema_version": 17,
+        "total": 1,
+        "normalized": 0,
+        "pending_legacy": 1,
+        "issues": [],
+    }
+    if dry != expected_dry:
+        fail(f"unexpected dry-run status: {dry} != {expected_dry}")
+    if hashlib.sha256(db.read_bytes()).hexdigest() != original_digest:
+        fail("normalize-legacy --dry-run mutated the database")
+
+    normalize = run_checked(
+        binary,
+        ["--db", str(db), "storage", "normalize-legacy", "--batch-size", "10"],
+    )
+    try:
+        outcome = json.loads(normalize.stdout)
+    except json.JSONDecodeError as error:
+        fail(f"normalize-legacy did not emit JSON: {error}")
+    expected_outcome = {
+        "schema_version_before": 17,
+        "schema_version_after": 18,
+        "total_sessions": 1,
+        "normalized_rows": 1,
+        "pending_before": 1,
+        "pending_after": 0,
+        "batches": 1,
+    }
+    if outcome != expected_outcome:
+        fail(f"unexpected normalization outcome: {outcome} != {expected_outcome}")
+
+    verify_v18_schema(db)
     connection = sqlite3.connect(db)
     try:
-        blob = connection.execute(
-            "SELECT state_json FROM runtime_sessions WHERE id = 'quality-gate'"
-        ).fetchone()[0]
-        if blob is not None:
-            fail("schema v17 rewrite did not clear the leftover state_json blob")
+        children = {
+            table: connection.execute(
+                f"SELECT COUNT(*) FROM {table} WHERE session_id = 'quality-legacy'"
+            ).fetchone()[0]
+            for table in ("session_graphs", "session_semantic")
+        }
+        if children != {"session_graphs": 1, "session_semantic": 1}:
+            fail(f"normalization did not restore normalized child rows: {children}")
+        provisional = connection.execute(
+            "SELECT provisional_atoms_json FROM session_semantic WHERE session_id = 'quality-legacy'"
+        ).fetchone()
+        if not provisional or provisional[0] is None:
+            fail(f"normalization left provisional_atoms_json NULL: {provisional}")
     finally:
         connection.close()
-    check_doctor(binary, db, expected_blobs=0)
-
+    check_doctor_v18(binary, db, expected_sessions=1, expected_normalized=1)
     print(
-        "quality-gates: state storage v17 OK "
-        "(state_json NULL for new rows, legacy blob surfaced and cleared on rewrite)"
+        "quality-gates: legacy normalization OK "
+        "(doctor fail-closed, dry-run read-only, batch 17->18, children restored)"
     )
 
 
@@ -225,7 +411,9 @@ def main() -> int:
 
     check_renderer_diversity(args.binary)
     with tempfile.TemporaryDirectory(prefix="qxfx0-quality-gates-") as tmp:
-        check_state_storage_v17(args.binary, pathlib.Path(tmp) / "quality-gate.db")
+        tmp_path = pathlib.Path(tmp)
+        check_state_storage_v18(args.binary, tmp_path / "quality-gate.db")
+        check_pending_legacy_normalization(args.binary, tmp_path / "legacy-pending.db")
     print("quality-gates OK")
     return 0
 

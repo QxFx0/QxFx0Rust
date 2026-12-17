@@ -1697,28 +1697,34 @@ pub fn run_doctor(db_path: &str) -> DoctorReport {
             }
             match db.state_storage_audit() {
                 Ok(audit) => report.checks.push(DoctorCheck {
-                    name: "State storage v17",
+                    name: "State storage v18",
                     passed: audit.issues.is_empty(),
                     details: if audit.issues.is_empty() {
                         format!(
-                            "{} sessions: {} column rows, {} legacy fallback rows, \
-                             {} remaining state_json legacy blobs",
-                            audit.total_sessions,
-                            audit.column_rows,
-                            audit.legacy_rows,
-                            audit.legacy_blob_rows
+                            "{} sessions: {} normalized rows, state_json removed",
+                            audit.total_sessions, audit.normalized_rows
                         )
                     } else {
                         audit.issues.join("; ")
                     },
                 }),
                 Err(error) => report.checks.push(DoctorCheck {
-                    name: "State storage v17",
+                    name: "State storage v18",
                     passed: false,
                     details: error.to_string(),
                 }),
             }
         }
+        Err(qxfx0_persistence::PersistenceError::Migration(
+            qxfx0_persistence::MigrationError::LegacyRowsPending { count },
+        )) => report.checks.push(DoctorCheck {
+            name: "State storage v18",
+            passed: false,
+            details: format!(
+                "{count} legacy session row(s) pending offline normalization; stop writers, \
+                 create a verified backup, then run `qxfx0 --db {db_path} storage normalize-legacy`"
+            ),
+        }),
         Err(error) => report.checks.push(DoctorCheck {
             name: "SQLite",
             passed: false,
@@ -2891,17 +2897,16 @@ mod tests {
         assert!(report
             .checks
             .iter()
-            .any(|check| check.name == "State storage v17" && check.passed));
+            .any(|check| check.name == "State storage v18" && check.passed));
         let storage = report
             .checks
             .iter()
-            .find(|check| check.name == "State storage v17")
+            .find(|check| check.name == "State storage v18")
             .expect("state storage check");
         assert!(
-            storage.details.contains(
-                "0 sessions: 0 column rows, 0 legacy fallback rows, \
-                 0 remaining state_json legacy blobs"
-            ),
+            storage
+                .details
+                .contains("0 sessions: 0 normalized rows, state_json removed"),
             "{}",
             storage.details
         );

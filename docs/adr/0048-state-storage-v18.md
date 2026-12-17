@@ -1,6 +1,7 @@
 # ADR-0048: State storage v18 — удалить `state_json` и нормализовать legacy-строки offline
 
-- Status: proposed (2026-12-16) — план реализации v18
+- Status: accepted — schema v18 landed 2026-12-17 (persistence, CLI
+  `storage normalize-legacy`, doctor/gates, restore-drill)
 - Date: 2026-12-16
 - Relates to: ADR-0047 (state storage v16/v17), ADR-0045 (C1,
   `provisional_atoms`), ADR-0043 (U1–U5)

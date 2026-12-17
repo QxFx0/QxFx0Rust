@@ -20,7 +20,7 @@
 - `python3 scripts/generate_census.py --check --binary target/release/qxfx0`
   (committed `data/census.json` must match the release binary).
 - `python3 scripts/check_quality_gates.py --binary target/release/qxfx0`
-  (release-binary renderer diversity gate and schema v17 storage gate).
+  (release-binary renderer diversity gate and schema v18 storage/normalization gate).
 - `python3 scripts/check_ops_assets.py` (shell syntax, systemd hardening,
   timer wiring and workflow checkout credential hygiene).
 - Regenerate the morphology blob: `cargo run -p qxfx0-morphology --example prebuild_morphology_runtime`.

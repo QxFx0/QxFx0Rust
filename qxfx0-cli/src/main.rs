@@ -81,6 +81,19 @@ fn subject_authority_of(v2: bool) -> qxfx0_pipeline::SubjectAuthority {
 }
 
 #[derive(Subcommand)]
+enum StorageCommand {
+    /// Normalize legacy state_json rows offline and finish the schema v18 migration
+    NormalizeLegacy {
+        /// Classify and print counts without applying migrations or writing
+        #[arg(long)]
+        dry_run: bool,
+        /// Pending sessions normalized per transaction (1..=1000)
+        #[arg(long, default_value_t = 100)]
+        batch_size: usize,
+    },
+}
+
+#[derive(Subcommand)]
 #[allow(clippy::large_enum_variant)] // clap owns the one-shot command payload
 enum Commands {
     /// Ask a single question
@@ -166,6 +179,11 @@ enum Commands {
     Backup {
         /// New destination file; existing files are never overwritten
         destination: String,
+    },
+    /// Offline schema maintenance (ADR-0048)
+    Storage {
+        #[command(subcommand)]
+        command: StorageCommand,
     },
     /// Serve turns over a unix socket as a long-lived process (ADR-0043 U1):
     /// one JSON request per line, same journal sequence as `turn`, blobs
@@ -977,6 +995,50 @@ fn main() -> anyhow::Result<()> {
             println!("Backup verified: {}", destination);
             Ok(())
         }
+        Commands::Storage { command } => match command {
+            StorageCommand::NormalizeLegacy {
+                dry_run,
+                batch_size,
+            } => {
+                if batch_size == 0
+                    || batch_size > qxfx0_persistence::MAX_LEGACY_NORMALIZATION_BATCH_SIZE
+                {
+                    return Err(anyhow::anyhow!(
+                        "--batch-size must be between 1 and {}",
+                        qxfx0_persistence::MAX_LEGACY_NORMALIZATION_BATCH_SIZE
+                    ));
+                }
+                if dry_run {
+                    let status = qxfx0_persistence::Persistence::legacy_storage_status(&cli.db)?;
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({
+                            "schema_version": status.schema_version,
+                            "total": status.total_sessions,
+                            "normalized": status.normalized_rows,
+                            "pending_legacy": status.pending_legacy,
+                            "issues": status.issues,
+                        }))?
+                    );
+                } else {
+                    let report =
+                        qxfx0_persistence::Persistence::normalize_legacy(&cli.db, batch_size)?;
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({
+                            "schema_version_before": report.schema_version_before,
+                            "schema_version_after": report.schema_version_after,
+                            "total_sessions": report.total_sessions,
+                            "normalized_rows": report.normalized_rows,
+                            "pending_before": report.pending_before,
+                            "pending_after": report.pending_after,
+                            "batches": report.batches,
+                        }))?
+                    );
+                }
+                Ok(())
+            }
+        },
         Commands::Serve { socket } => {
             let listener = qxfx0_serve::bind(&socket)?;
             info!("serving turns on {}", socket.display());
