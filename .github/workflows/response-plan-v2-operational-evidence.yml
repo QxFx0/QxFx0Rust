@@ -15,10 +15,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@1.93.1
+        uses: dtolnay/rust-toolchain@96d8491b80fc26e2ab48ff0c3928c002176297c8 # 1.93.1
 
       - name: Build release binary
         run: cargo build --workspace --release
@@ -27,7 +29,7 @@ jobs:
         run: bash scripts/response-plan-v2-operational-evidence.sh target/release/qxfx0 "$RUNNER_TEMP/qxfx0-operational-evidence"
 
       - name: Upload operational evidence
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: response-plan-v2-operational-evidence-${{ github.run_id }}
           path: ${{ runner.temp }}/qxfx0-operational-evidence
