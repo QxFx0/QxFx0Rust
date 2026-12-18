@@ -4,28 +4,34 @@
 //! drive the turn / chat flow without spawning a subprocess.
 
 pub mod measurement;
-pub mod response_plan_v2_gate;
+/// «Кодекс» and its journal-turn runtime moved to the `qxfx0-codex` crate
+/// (ADR-0043 U0.6); re-exported under the historical paths.
+pub use qxfx0_codex as codex;
+pub use qxfx0_codex::journal::{
+    fresh_state, load_or_create_state, run_journal_turn, run_journal_turn_with_essence_ablation,
+    run_journal_turn_with_subject_authority, save_journal_state, stamp_practice_today,
+    today_epoch_day,
+};
+/// Extracted to the `qxfx0-gates` crate (ADR-0043 U0.6); re-exported under
+/// the historical module path so `main.rs`, tests and external callers are
+/// unaffected.
+pub use qxfx0_gates as response_plan_v2_gate;
 
 use qxfx0_code::{build_full_registry, CodeOrchestrator};
 use qxfx0_persistence::SaveStateTimings;
 use qxfx0_pipeline::fact_grounded::FactGroundedRollout;
 use qxfx0_pipeline::{
-    process_turn, process_turn_with_renderer, process_turn_with_renderer_and_stance_provenance,
-    process_turn_with_timing_and_renderer,
-    process_turn_with_timing_trace_and_features_and_suppression,
-    process_turn_with_timing_trace_and_renderer_and_anomaly_shadow,
-    process_turn_with_timing_trace_and_renderer_and_doubt_shadow,
-    process_turn_with_trace_and_renderer_and_anomaly_shadow,
-    process_turn_with_trace_and_renderer_and_doubt_shadow,
-    process_turn_with_trace_and_renderer_and_features_and_suppression, AnomalyShadowMode,
-    ClarificationMode, DoubtShadowMode, PipelineStageTimings, RendererAuthority,
-    SameTopicSuppressionMode, TurnInput,
+    process_turn_with_options, process_turn_with_options_and_timing,
+    process_turn_with_options_and_trace, process_turn_with_options_timing_and_trace,
+    process_turn_with_renderer_and_stance_provenance, AnomalyShadowMode, ClarificationMode,
+    DoubtShadowMode, EssenceAblation, PipelineStageTimings, RendererAuthority,
+    SameTopicSuppressionMode, SubjectAuthority, TurnInput, TurnOptions,
 };
 use qxfx0_semantic::{argued_topic_registry, seed_graph};
-use qxfx0_types::system_state::{SemanticState, SystemState};
+use qxfx0_types::system_state::SystemState;
 use serde::{Deserialize, Serialize};
 use std::fs::{File, OpenOptions};
-use std::io::Write;
+use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::time::Instant;
 
@@ -149,7 +155,7 @@ pub fn run_turn_with_debate_core_trace(
             .with_renderer(renderer_authority)
             .with_debate_core(qxfx0_pipeline::DebateCoreMode::TraceOnly),
     );
-    db.save_state(session_id, &state)?;
+    save_journal_state(db, session_id, &mut state)?;
     Ok(AuthorityTracedTurn {
         response: output.response,
         trace,
@@ -176,7 +182,7 @@ pub fn run_turn_with_user_argument_trace(
             .with_renderer(renderer_authority)
             .with_user_argument_parser(qxfx0_pipeline::UserArgumentParserMode::TraceOnly),
     );
-    db.save_state(session_id, &state)?;
+    save_journal_state(db, session_id, &mut state)?;
     Ok(AuthorityTracedTurn {
         response: output.response,
         trace,
@@ -221,9 +227,19 @@ pub fn run_turn_with_v2_authority_trace(
     let (output, trace) = qxfx0_pipeline::process_turn_with_options_and_trace(
         &input,
         &mut state,
-        qxfx0_pipeline::TurnOptions::new().with_response_plan_v2_authority(authority),
+        qxfx0_pipeline::TurnOptions::new()
+            .with_response_plan_v2_authority(authority)
+            .with_response_plan_v2(
+                // Explicit: authority never implies mode (the builder
+                // coupling was removed; Canary turns need Canary mode).
+                if authority == qxfx0_pipeline::ResponsePlanV2Authority::Canary {
+                    qxfx0_pipeline::ResponsePlanV2Mode::Canary
+                } else {
+                    qxfx0_pipeline::ResponsePlanV2Mode::Off
+                },
+            ),
     );
-    db.save_state(session_id, &state)?;
+    save_journal_state(db, session_id, &mut state)?;
     Ok(AuthorityTracedTurn {
         response: output.response,
         trace,
@@ -416,6 +432,16 @@ struct OwnedAuthorityTrace {
     authority_input_class: Option<String>,
     authority_expected_result: Option<String>,
     authority_expected_guard: Option<String>,
+    /// Observational evidence the serialized trace carries (skip-when-none at
+    /// the source). The verifier does not interpret either: the thesis
+    /// receipt appears on canary turns that also observe thesis projection,
+    /// and `essence_advance` is the ADR-0043 U2 shadow summary present on
+    /// every successful turn. Accepted so the strict external schema stays
+    /// aligned with what the writer emits.
+    #[serde(rename = "thesis_observation_receipt")]
+    _thesis_observation_receipt: Option<serde_json::Value>,
+    #[serde(rename = "essence_advance")]
+    _essence_advance: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -455,6 +481,10 @@ pub enum AuthorityReportScope {
     Negative,
 }
 
+const MAX_AUTHORITY_TRACE_LINE_BYTES: usize = 8 * 1024 * 1024;
+const MAX_AUTHORITY_TRACE_RECORDS: usize = 100_000;
+const MAX_AUTHORITY_TRACE_TOTAL_BYTES: u64 = 256 * 1024 * 1024;
+
 pub fn verify_authority_trace(path: impl AsRef<Path>) -> anyhow::Result<AuthorityReport> {
     authority_report([path.as_ref()], true, AuthorityReportScope::All)
 }
@@ -470,16 +500,89 @@ where
 {
     let mut report = AuthorityReport::default();
     let mut artifact_count = 0;
+    let mut record_count = 0usize;
+    let mut total_bytes = 0u64;
     let mut case_ids = std::collections::BTreeSet::new();
     for path in paths {
         artifact_count += 1;
-        let source = std::fs::read_to_string(path.as_ref())?;
-        for (index, line) in source.lines().enumerate() {
+        let path = path.as_ref();
+        let file = File::open(path).map_err(|error| {
+            anyhow::anyhow!(
+                "failed to open authority trace '{}': {error}",
+                path.display()
+            )
+        })?;
+        let mut reader = BufReader::new(file);
+        let mut line = Vec::new();
+        let mut index = 0usize;
+        loop {
+            index += 1;
+            line.clear();
+            let mut ended_with_newline = false;
+            loop {
+                let available = reader.fill_buf().map_err(|error| {
+                    anyhow::anyhow!(
+                        "failed to read authority trace '{}' at line {index}: {error}",
+                        path.display()
+                    )
+                })?;
+                if available.is_empty() {
+                    break;
+                }
+                let take = available
+                    .iter()
+                    .position(|byte| *byte == b'\n')
+                    .map_or(available.len(), |position| position + 1);
+                if line.len().saturating_add(take) > MAX_AUTHORITY_TRACE_LINE_BYTES {
+                    anyhow::bail!(
+                        "authority trace '{}' line {index} exceeds the {} byte limit",
+                        path.display(),
+                        MAX_AUTHORITY_TRACE_LINE_BYTES
+                    );
+                }
+                line.extend_from_slice(&available[..take]);
+                reader.consume(take);
+                if line.last() == Some(&b'\n') {
+                    ended_with_newline = true;
+                    break;
+                }
+            }
+            if line.is_empty() && !ended_with_newline {
+                break;
+            }
+            total_bytes = total_bytes.saturating_add(line.len() as u64);
+            if total_bytes > MAX_AUTHORITY_TRACE_TOTAL_BYTES {
+                anyhow::bail!(
+                    "authority traces exceed the {} byte aggregate limit",
+                    MAX_AUTHORITY_TRACE_TOTAL_BYTES
+                );
+            }
+            if line.last() == Some(&b'\n') {
+                line.pop();
+                if line.last() == Some(&b'\r') {
+                    line.pop();
+                }
+            }
+            let line = std::str::from_utf8(&line).map_err(|error| {
+                anyhow::anyhow!(
+                    "authority trace '{}' line {index} is not UTF-8: {error}",
+                    path.display()
+                )
+            })?;
             if line.trim().is_empty() {
                 continue;
             }
-            let record: OwnedAuthorityTraceRecord = serde_json::from_str(line)
-                .map_err(|error| anyhow::anyhow!("authority trace line {}: {error}", index + 1))?;
+            record_count = record_count.saturating_add(1);
+            if record_count > MAX_AUTHORITY_TRACE_RECORDS {
+                anyhow::bail!(
+                    "authority traces exceed the {} record aggregate limit",
+                    MAX_AUTHORITY_TRACE_RECORDS
+                );
+            }
+            let record: OwnedAuthorityTraceRecord =
+                serde_json::from_str(line).map_err(|error| {
+                    anyhow::anyhow!("authority trace '{}' line {index}: {error}", path.display())
+                })?;
             for step in &record.trace.steps {
                 if !valid_digest(&step.input_digest) || !valid_digest(&step.output_digest) {
                     anyhow::bail!(
@@ -881,7 +984,8 @@ pub fn run_operational_metrics(db_path: &str) -> OperationalMetrics {
         session_id: probe_state.session_id.clone(),
     };
     let response_started = Instant::now();
-    let probe_output = process_turn(&probe_input, &mut probe_state);
+    let probe_output =
+        process_turn_with_options(&probe_input, &mut probe_state, TurnOptions::new());
     let response_probe_ms = elapsed_millis(response_started);
     let response_probe_healthy =
         !probe_output.response.trim().is_empty() && probe_state.validate().is_empty();
@@ -901,31 +1005,919 @@ impl DoctorReport {
     }
 }
 
+/// One session's between-turn bridge maintenance result (ADR-0043 U4): the
+/// decay/retire/prune pass the runtime-edge store survived. Retained edges
+/// are those the ladder kept after unused-confidence decay and the
+/// per-session cap; retired edges are the difference. Sessions with no
+/// stored bridge row never appear here — the bridge stayed asleep for them.
+#[derive(Debug, Clone, Serialize)]
+pub struct BridgeSessionMaintenance {
+    pub session_id: String,
+    pub edges_before: usize,
+    pub edges_after: usize,
+    pub runtime_edges_before: usize,
+    pub runtime_edges_after: usize,
+    pub quarantined: usize,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct BridgeMaintenanceReport {
+    pub sessions: Vec<BridgeSessionMaintenance>,
+    pub sessions_touched: usize,
+    pub total_edges_before: usize,
+    pub total_edges_after: usize,
+    pub total_runtime_edges_after: usize,
+}
+
+/// Run the between-turn bridge maintenance pass over every session that
+/// carries a stored runtime-edge store (ADR-0043 U4). This is the decay /
+/// retire / prune half of the worker cycle — the queue is intentionally
+/// empty here: candidate corroboration is enqueued by the long-lived serve
+/// worker between turns, while this CLI maintenance command is the
+/// scheduler-driven lifecycle that fades edges nothing has re-corroborated
+/// and bounds the store. The turn path is never involved; the bridge sleeps
+/// for every session whose store is absent. Idempotent for a session whose
+/// topic touches every edge (nothing to decay).
+pub fn run_bridge_maintenance(db_path: &str) -> anyhow::Result<BridgeMaintenanceReport> {
+    let db = qxfx0_persistence::Persistence::open(db_path)?;
+    let config = qxfx0_bridge::DecayConfig::default();
+    let mut report = BridgeMaintenanceReport::default();
+    for session_id in db.list_sessions()? {
+        let Some(edges_json) = db.load_bridge_edges(&session_id)? else {
+            continue; // the bridge never touched this session: it sleeps.
+        };
+        let store = qxfx0_bridge::decode_store(&edges_json).map_err(|error| {
+            anyhow::anyhow!("session {session_id}: corrupt bridge store: {error}")
+        })?;
+        let runtime_edges_before = qxfx0_bridge::runtime_edge_count(&store);
+        let edges_before = store.len();
+        // Decay needs the session's current topic (topic-touching edges are
+        // spared) and turn ordinal for the trace; admission is unused for an
+        // empty queue but the graph atoms are threaded so a future caller
+        // that enqueues candidates here stays correct.
+        let (turn, topic, known_atoms) = match db.load_state(&session_id)? {
+            Some(state) => {
+                let mut atoms: std::collections::BTreeSet<qxfx0_types::atom::AtomId> =
+                    state.semantic.runtime_graph.atoms.keys().cloned().collect();
+                if let Some(topic) = state.dialogue.last_topic.clone() {
+                    atoms.insert(qxfx0_types::atom::AtomId::new(topic));
+                }
+                (
+                    state.dialogue.turn_count as u64,
+                    state.dialogue.last_topic.clone().unwrap_or_default(),
+                    atoms,
+                )
+            }
+            // A stored edge row with no state row: decay against an empty
+            // graph so only the cap/retire rules can act (fail toward
+            // retention of topic-untouched evidence, never fabrication).
+            None => (0, String::new(), std::collections::BTreeSet::new()),
+        };
+        let queue = qxfx0_bridge::BoundedCorroborationQueue::default();
+        let (decayed, worker_report, _quarantined) =
+            qxfx0_bridge::process_turn_boundary(store, queue, turn, &topic, &known_atoms, &config);
+        let new_json = qxfx0_bridge::encode_store(&decayed).map_err(|error| {
+            anyhow::anyhow!("session {session_id}: bridge store encode: {error}")
+        })?;
+        // An emptied-to-nothing store clears the row so a drained session is
+        // indistinguishable from a never-touched one.
+        db.save_bridge_edges(
+            &session_id,
+            if decayed.is_empty() {
+                None
+            } else {
+                Some(&new_json)
+            },
+        )?;
+        let maintenance = BridgeSessionMaintenance {
+            session_id,
+            edges_before,
+            edges_after: decayed.len(),
+            runtime_edges_before,
+            runtime_edges_after: worker_report.runtime_edges_after,
+            quarantined: worker_report.quarantined.len(),
+        };
+        report.total_edges_before += maintenance.edges_before;
+        report.total_edges_after += maintenance.edges_after;
+        report.total_runtime_edges_after += maintenance.runtime_edges_after;
+        report.sessions_touched += 1;
+        report.sessions.push(maintenance);
+    }
+    Ok(report)
+}
+
+/// The current Unix seconds, never sampled on the turn path — only by CLI
+/// commands that stamp a lifecycle row at explicit operator request.
+pub fn now_unix_seconds() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+fn promotion_status_name(status: qxfx0_bridge::OverlayStatus) -> &'static str {
+    match status {
+        qxfx0_bridge::OverlayStatus::Draft => "Draft",
+        qxfx0_bridge::OverlayStatus::Activated => "Activated",
+        qxfx0_bridge::OverlayStatus::Released => "Released",
+    }
+}
+
+/// Render a bridge triple as a canonical Russian surface. The candidate
+/// keeps only the words involved — inflected rendering is the editorial
+/// admission step, not the boundary's.
+fn render_bridge_triple(
+    subject: &qxfx0_types::atom::AtomId,
+    relation: qxfx0_types::RelationType,
+    object: &qxfx0_types::atom::AtomId,
+) -> String {
+    format!(
+        "{} {} {}",
+        subject.as_str(),
+        relation.verb_ru(),
+        object.as_str()
+    )
+}
+
+/// The CLI promotion surface (ADR-0043 U5): the thin layer that enumerates
+/// candidates from every session's Promoted bridge tier, gates them against
+/// the curated argued-corpus baseline (the same informativeness bar an
+/// editor passes), and drives the pure lifecycle machine in
+/// `qxfx0_bridge::promotion` through the v14 store. Release is permanent:
+/// a Released overlay's row and content address are frozen, and only the
+/// active pointer moves on rollback.
+pub struct PromotionSurface;
+
+/// The outcome of one draft: the materialized overlay, the runtime
+/// exclusions, and the import-quarantine refusals (empty without an
+/// import file), so one report shows the operator every refusal.
+pub struct DraftReport {
+    pub overlay: qxfx0_bridge::Overlay,
+    pub exclusions: Vec<(
+        qxfx0_bridge::PromotionCandidate,
+        qxfx0_bridge::ExclusionReason,
+    )>,
+    pub import_refusals: Vec<(String, qxfx0_bridge::ExclusionReason)>,
+    pub imported: usize,
+}
+
+impl PromotionSurface {
+    /// The gate policy this build pins, versioned and checksummed so a
+    /// re-draft under an older policy stays auditable.
+    pub fn policy() -> qxfx0_bridge::GatePolicy {
+        qxfx0_bridge::builtin_gate_policy()
+    }
+
+    /// A snapshot identifier derived from the promoted content itself, never
+    /// the clock: the same evidence scans to the same id, a changed set to a
+    /// new one. This pins candidate identity without leaking time into a
+    /// deterministic store.
+    fn snapshot_id(db: &qxfx0_persistence::Persistence) -> anyhow::Result<String> {
+        use qxfx0_bridge::{BridgeEdgeSource, RuntimeEdgeStore};
+        use sha2::{Digest, Sha256};
+        let mut hasher = Sha256::new();
+        for session_id in db.list_sessions()? {
+            let Some(json) = db.load_bridge_edges(&session_id)? else {
+                continue;
+            };
+            let store: RuntimeEdgeStore = qxfx0_bridge::decode_store(&json)
+                .map_err(|error| anyhow::anyhow!("session {session_id}: bridge store: {error}"))?;
+            for edge in store.values() {
+                if edge.source != BridgeEdgeSource::Promoted {
+                    continue;
+                }
+                hasher.update(session_id.as_bytes());
+                hasher.update([1]);
+                hasher.update(edge.from.as_str().as_bytes());
+                hasher.update([1]);
+                hasher.update(edge.to.as_str().as_bytes());
+                hasher.update([1]);
+                hasher.update(qxfx0_bridge::promotion::canonical_slug(edge.rel_type).as_bytes());
+                hasher.update([0]);
+            }
+        }
+        Ok(format!("snapshot-{:x}", hasher.finalize()))
+    }
+
+    /// Enumerate candidate triples from the Promoted tier across every
+    /// session, deduplicated by canonical triple (the snapshot id is part of
+    /// the candidate identity, so a retry over unchanged evidence is the
+    /// same candidate set — idempotent drafts). The caller passes the
+    /// snapshot id so candidate identity and the overlay's own id are always
+    /// computed from the same scan.
+    pub fn enumerate_candidates(
+        db: &qxfx0_persistence::Persistence,
+        snapshot_id: &str,
+    ) -> anyhow::Result<Vec<qxfx0_bridge::PromotionCandidate>> {
+        use qxfx0_bridge::{BridgeEdgeSource, PromotionCandidate, RuntimeEdgeStore};
+        let mut seen: std::collections::BTreeMap<(String, String, String), PromotionCandidate> =
+            std::collections::BTreeMap::new();
+        for session_id in db.list_sessions()? {
+            let Some(json) = db.load_bridge_edges(&session_id)? else {
+                continue;
+            };
+            let store: RuntimeEdgeStore = qxfx0_bridge::decode_store(&json)
+                .map_err(|error| anyhow::anyhow!("session {session_id}: bridge store: {error}"))?;
+            for edge in store.values() {
+                if edge.source != BridgeEdgeSource::Promoted {
+                    continue;
+                }
+                let key = (
+                    edge.from.as_str().to_string(),
+                    qxfx0_bridge::promotion::canonical_slug(edge.rel_type),
+                    edge.to.as_str().to_string(),
+                );
+                seen.entry(key).or_insert_with(|| PromotionCandidate {
+                    snapshot_id: snapshot_id.to_string(),
+                    topic: edge.topic.clone(),
+                    subject: edge.from.clone(),
+                    relation: edge.rel_type,
+                    object: edge.to.clone(),
+                    rendered_ru: render_bridge_triple(&edge.from, edge.rel_type, &edge.to),
+                    confidence: edge.confidence,
+                    support: edge.co_occurrence,
+                });
+            }
+        }
+        Ok(seen.into_values().collect())
+    }
+
+    /// The topic's curated baseline from the argued corpus — the thesis,
+    /// counterpoint and consequence surfaces the system already renders.
+    /// An empty baseline means the topic has no audited content yet, so
+    /// novelty is judged against nothing (the Haskell empty-corpus case).
+    fn baseline_for_topic(topic: &str) -> Vec<String> {
+        match qxfx0_semantic::argued_topic_registry() {
+            Ok(registry) => registry
+                .get(topic)
+                .map(|argued| {
+                    let mut surfaces = vec![
+                        argued.thesis().surface().to_string(),
+                        argued.counterpoint().surface().to_string(),
+                    ];
+                    if let Some(consequence) = argued.consequence() {
+                        surfaces.push(consequence.surface().to_string());
+                    }
+                    surfaces
+                })
+                .unwrap_or_default(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    /// The union of every session's runtime-graph atoms known to this
+    /// database — the seed-atom bar's universe (no minting). Deterministic:
+    /// a BTreeSet in atom order. Provisional atoms are excluded by
+    /// construction (ADR-0045 C1): observed content is never
+    /// promotion-admissible while provisional.
+    fn known_atoms(
+        db: &qxfx0_persistence::Persistence,
+    ) -> anyhow::Result<std::collections::BTreeSet<qxfx0_types::AtomId>> {
+        use qxfx0_types::atom::AtomCategory;
+        let mut known = std::collections::BTreeSet::new();
+        for session_id in db.list_sessions()? {
+            if let Some(state) = db.load_state(&session_id)? {
+                known.extend(
+                    state
+                        .semantic
+                        .runtime_graph
+                        .atoms
+                        .iter()
+                        .filter(|(_, atom)| atom.category != AtomCategory::CatProvisional)
+                        .map(|(id, _)| id.clone()),
+                );
+            }
+        }
+        Ok(known)
+    }
+
+    /// The topic admission oracle: a topic clears the counterpoint bar iff
+    /// the argued registry carries a curated counterpoint surface for it.
+    fn topic_admission_for(topic: &str) -> qxfx0_bridge::TopicAdmissionFacts {
+        let has_counterpoint = qxfx0_semantic::argued_topic_registry()
+            .ok()
+            .and_then(|registry| registry.get(topic))
+            .is_some_and(|argued| !argued.counterpoint().surface().trim().is_empty());
+        qxfx0_bridge::TopicAdmissionFacts { has_counterpoint }
+    }
+
+    /// The `relates_to` oracle for the corpus precheck: a canonical triple
+    /// collides with curated authority iff the seed graph — the static,
+    /// embedded authority — already carries that exact
+    /// (subject, relation, object). Deterministic: the seed graph never
+    /// moves inside a process.
+    fn curated_triple_set() -> std::collections::BTreeSet<(String, String, String)> {
+        qxfx0_semantic::seed_graph()
+            .edges
+            .iter()
+            .map(|relation| {
+                (
+                    relation.from.as_str().to_string(),
+                    qxfx0_bridge::promotion::canonical_slug(relation.rel_type),
+                    relation.to.as_str().to_string(),
+                )
+            })
+            .collect()
+    }
+
+    /// Snapshot id blended over the runtime Promoted tier *and* an optional
+    /// import-quarantine file's verbatim bytes: mixed evidence re-drafts to
+    /// the same version, either input changing moves it.
+    fn snapshot_id_mixed(
+        db: &qxfx0_persistence::Persistence,
+        import_bytes: Option<&[u8]>,
+    ) -> anyhow::Result<String> {
+        let runtime = Self::snapshot_id(db)?;
+        if import_bytes.is_none() {
+            return Ok(runtime);
+        }
+        use sha2::{Digest, Sha256};
+        let mut hasher = Sha256::new();
+        hasher.update(
+            runtime
+                .strip_prefix("snapshot-")
+                .unwrap_or(&runtime)
+                .as_bytes(),
+        );
+        hasher.update([2]);
+        hasher.update(import_bytes.expect("checked"));
+        hasher.update([2]);
+        Ok(format!("snapshot-import-{:x}", hasher.finalize()))
+    }
+
+    /// Draft a new overlay from the currently-promoted evidence. Idempotent:
+    /// the same evidence yields the same content-addressed version and the
+    /// store insert is a no-op. Returns the overlay (its `predicates` may be
+    /// empty) plus the exclusion trace, so an all-refused review still shows
+    /// the operator why nothing was admitted.
+    pub fn draft(
+        db: &qxfx0_persistence::Persistence,
+        now: i64,
+    ) -> anyhow::Result<(
+        qxfx0_bridge::Overlay,
+        Vec<(
+            qxfx0_bridge::PromotionCandidate,
+            qxfx0_bridge::ExclusionReason,
+        )>,
+    )> {
+        Self::draft_with_imports(db, now, None).map(|report| (report.overlay, report.exclusions))
+    }
+
+    /// Draft with an optional import-quarantine byte stream mixed into the
+    /// evidence: runtime Promoted triples and resolved import predicates
+    /// share one snapshot digest, one admission ladder, one overlay.
+    /// Returns a [`DraftReport`].
+    pub fn draft_with_imports(
+        db: &qxfx0_persistence::Persistence,
+        now: i64,
+        import_bytes: Option<&[u8]>,
+    ) -> anyhow::Result<DraftReport> {
+        let snapshot_id = Self::snapshot_id_mixed(db, import_bytes)?;
+        let mut candidates = Self::enumerate_candidates(db, &snapshot_id)?;
+        let mut import_refusals: Vec<(String, qxfx0_bridge::ExclusionReason)> = Vec::new();
+        let mut imported = 0usize;
+        if let Some(bytes) = import_bytes {
+            let text = std::str::from_utf8(bytes)
+                .map_err(|error| anyhow::anyhow!("import quarantine is not UTF-8: {error}"))?;
+            let (records, malformed) = qxfx0_bridge::parse_quarantine_jsonl(text);
+            for refusal in malformed {
+                import_refusals.push((
+                    format!("line {}", refusal.line),
+                    qxfx0_bridge::ExclusionReason::UnknownEndpoint,
+                ));
+            }
+            let known = Self::known_atoms(db)?;
+            let (mut resolved, refused) =
+                qxfx0_bridge::candidates_from_import(&records, &snapshot_id, &known);
+            imported = resolved.len();
+            import_refusals.extend(refused);
+            candidates.append(&mut resolved);
+        }
+        let known = Self::known_atoms(db)?;
+        let (overlay, exclusions) = qxfx0_bridge::create_draft_with_admission(
+            &snapshot_id,
+            &candidates,
+            &Self::policy(),
+            &Self::baseline_for_topic,
+            &Self::topic_admission_for,
+            &known,
+            now,
+        );
+        overlay
+            .verify_integrity()
+            .map_err(|error| anyhow::anyhow!("{error}"))?;
+        if !overlay.predicates.is_empty() {
+            let json = serde_json::to_string(&overlay)?;
+            db.save_promotion_overlay(
+                &overlay.version,
+                promotion_status_name(overlay.status),
+                &overlay.snapshot_id,
+                overlay.parent_version.as_deref(),
+                &overlay.checksum,
+                &json,
+                overlay.created_at,
+            )?;
+        }
+        Ok(DraftReport {
+            overlay,
+            exclusions,
+            import_refusals,
+            imported,
+        })
+    }
+
+    /// Read a stored overlay and re-verify its content address on the way in.
+    fn load_overlay(
+        db: &qxfx0_persistence::Persistence,
+        version: &str,
+    ) -> anyhow::Result<qxfx0_bridge::Overlay> {
+        let Some((stored_status, json)) = db.load_promotion_overlay(version)? else {
+            return Err(anyhow::anyhow!("no promotion overlay {version}"));
+        };
+        let overlay: qxfx0_bridge::Overlay = serde_json::from_str(&json)?;
+        overlay
+            .verify_integrity()
+            .map_err(|error| anyhow::anyhow!("promotion overlay {version}: {error}"))?;
+        if promotion_status_name(overlay.status) != stored_status {
+            return Err(anyhow::anyhow!(
+                "promotion overlay {version} status mismatch (store {stored_status:?}, blob {:?})",
+                overlay.status
+            ));
+        }
+        Ok(overlay)
+    }
+
+    /// Advance a Draft to Activated via the store's pinned-CAS transition.
+    /// `approve` requires the latest passing corpus-precheck trial bound to
+    /// this exact version *and* checksum: an evaluation made against
+    /// different content (a re-draft the operator has not re-examined) must
+    /// not authorize activation. Run `promotion evaluate <version>` first.
+    pub fn approve(
+        db: &qxfx0_persistence::Persistence,
+        version: &str,
+        now: i64,
+    ) -> anyhow::Result<qxfx0_bridge::Overlay> {
+        let current = Self::load_overlay(db, version)?;
+        // Both empirical legs bind to this exact content: the structural
+        // precheck (coverage shape) and the runtime A/B (rendered
+        // responses). A passing row of one method never stands in for the
+        // other — the checksum pin keeps a re-draft from inheriting either
+        // verdict.
+        let structural = db.latest_passing_evaluation_for_method(
+            &current.version,
+            &current.checksum,
+            qxfx0_bridge::CORPUS_METHOD_STRUCTURAL,
+        )?;
+        if structural.is_none() {
+            return Err(anyhow::anyhow!(
+                "no passing structural evaluation is bound to overlay {version} \
+                 (run `promotion evaluate {version}` first)"
+            ));
+        }
+        let runtime = db.latest_passing_evaluation_for_method(
+            &current.version,
+            &current.checksum,
+            qxfx0_bridge::RUNTIME_AB_METHOD,
+        )?;
+        if runtime.is_none() {
+            return Err(anyhow::anyhow!(
+                "no passing runtime A/B is bound to overlay {version} \
+                 (run `promotion evaluate-runtime {version}` first)"
+            ));
+        }
+        let current_json = serde_json::to_string(&current)?;
+        let activated = current
+            .activate(now)
+            .map_err(|error| anyhow::anyhow!("{error}"))?;
+        let json = serde_json::to_string(&activated)?;
+        db.replace_promotion_overlay_if_matches(
+            &activated.version,
+            &current_json,
+            promotion_status_name(activated.status),
+            &json,
+            &activated.checksum,
+        )?;
+        Ok(activated)
+    }
+
+    /// Run the structural corpus precheck over one overlay and persist the
+    /// trial row: topics are the overlay's own predicate topics plus the
+    /// fixed 12-topic evaluation set (plus any `--topics` extras), all
+    /// normalized and deduplicated so the trial is deterministic. Baseline
+    /// surfaces come from the argued registry; the duplicate-with-authority
+    /// probe reads the embedded seed graph. Idempotent by content-addressed
+    /// evaluation id: re-running the same trial is a store no-op.
+    pub fn evaluate(
+        db: &qxfx0_persistence::Persistence,
+        version: &str,
+        extra_topics: &[String],
+        now: i64,
+    ) -> anyhow::Result<qxfx0_bridge::CorpusTrial> {
+        let overlay = Self::load_overlay(db, version)?;
+        let mut topics: std::collections::BTreeSet<String> = overlay
+            .predicates
+            .iter()
+            .map(|predicate| predicate.topic.clone())
+            .collect();
+        topics.extend(
+            qxfx0_bridge::EVALUATION_TOPIC_SET
+                .iter()
+                .map(|topic| topic.to_string()),
+        );
+        for extra in extra_topics {
+            let normalized = extra.trim().to_lowercase();
+            if !normalized.is_empty() {
+                topics.insert(normalized);
+            }
+        }
+        let trial = qxfx0_bridge::run_corpus_precheck(
+            &overlay,
+            &topics,
+            &Self::baseline_for_topic,
+            &Self::relates_to_seed_graph,
+            now,
+        );
+        let details = serde_json::to_string(&trial.topics)?;
+        db.save_promotion_evaluation(qxfx0_persistence::PromotionEvaluationRow {
+            evaluation_id: &trial.evaluation_id,
+            overlay_version: &trial.overlay_version,
+            corpus_version: &trial.corpus_version,
+            completed_at: trial.completed_at,
+            overlay_checksum: &trial.overlay_checksum,
+            automated_passed: trial.passed,
+            overlay_usage_cases: trial.overlay_usage_cases as i64,
+            details_json: &details,
+        })?;
+        Ok(trial)
+    }
+
+    /// Run the runtime A/B of one overlay and persist the trial row: the
+    /// operator database is snapshotted twice into a temp directory (never
+    /// mutated by the trial), the candidate copy carries the overlay's
+    /// predicates as held positions in every scratch session (exactly what
+    /// editorial admission would produce), and each case topic renders
+    /// once per arm. Topics are the overlay's own predicate topics plus
+    /// the fixed 12-topic set (plus `--topics` extras); the fixed topics
+    /// minus the overlay's are the regression baseline. Idempotent by
+    /// content-addressed evaluation id. `db_path` is the operator
+    /// database file both roles address (control handle `db`, snapshot
+    /// source `db_path`).
+    pub fn evaluate_runtime(
+        db: &qxfx0_persistence::Persistence,
+        db_path: &str,
+        version: &str,
+        extra_topics: &[String],
+        now: i64,
+    ) -> anyhow::Result<qxfx0_bridge::RuntimeAbTrial> {
+        use qxfx0_types::system_state::{
+            CommitmentId, CommitmentOrigin, FactualClaimPayload, SemanticCommitmentStore,
+        };
+
+        struct TempDirGuard(std::path::PathBuf);
+        impl Drop for TempDirGuard {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        static NEXT_RTAB_DIR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let sequence = NEXT_RTAB_DIR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir =
+            std::env::temp_dir().join(format!("qxfx0-rtab-{}-{sequence}", std::process::id()));
+        let _guard = TempDirGuard(dir.clone());
+        std::fs::create_dir_all(&dir)
+            .map_err(|error| anyhow::anyhow!("snapshot directory failed: {error}"))?;
+        let baseline_path = dir.join("baseline.db");
+        let candidate_path = dir.join("candidate.db");
+        qxfx0_persistence::Persistence::backup_database(
+            db_path,
+            baseline_path.to_str().ok_or_else(|| {
+                anyhow::anyhow!("snapshot path is not utf-8: {}", baseline_path.display())
+            })?,
+        )
+        .map_err(|error| anyhow::anyhow!("baseline snapshot failed: {error}"))?;
+        qxfx0_persistence::Persistence::backup_database(
+            db_path,
+            candidate_path.to_str().ok_or_else(|| {
+                anyhow::anyhow!("snapshot path is not utf-8: {}", candidate_path.display())
+            })?,
+        )
+        .map_err(|error| anyhow::anyhow!("candidate snapshot failed: {error}"))?;
+
+        let overlay = Self::load_overlay(db, version)?;
+        let overlay_topics: std::collections::BTreeSet<String> = overlay
+            .predicates
+            .iter()
+            .map(|predicate| predicate.topic.clone())
+            .collect();
+        let mut topics = overlay_topics.clone();
+        topics.extend(
+            qxfx0_bridge::EVALUATION_TOPIC_SET
+                .iter()
+                .map(|topic| topic.to_string()),
+        );
+        for extra in extra_topics {
+            let normalized = extra.trim().to_lowercase();
+            if !normalized.is_empty() {
+                topics.insert(normalized);
+            }
+        }
+        let regression: std::collections::BTreeSet<String> = topics
+            .iter()
+            .filter(|topic| !overlay_topics.contains(*topic))
+            .cloned()
+            .collect();
+
+        // Candidate injection: every scratch session carries the whole
+        // overlay as held positions, so the regression arm measures
+        // confinement (same positions present, unrelated prompt) while
+        // the overlay arm measures the quoted signal. The commitment
+        // turn predates the trial turns (0 < 1): the position reads as
+        // held from an earlier turn, exactly what editorial admission
+        // would have produced.
+        let candidate_db =
+            qxfx0_persistence::Persistence::open(candidate_path.to_str().ok_or_else(|| {
+                anyhow::anyhow!("snapshot path is not utf-8: {}", candidate_path.display())
+            })?)
+            .map_err(|error| anyhow::anyhow!("candidate snapshot unreadable: {error}"))?;
+        let topic_list: Vec<String> = topics.iter().cloned().collect();
+        for (index, _) in topic_list.iter().enumerate() {
+            let session_id = format!("rtab-candidate-{index}");
+            let mut store = SemanticCommitmentStore::default();
+            for (id, predicate) in overlay.predicates.iter().enumerate() {
+                store.active.insert(
+                    CommitmentId(id),
+                    (
+                        FactualClaimPayload {
+                            statement: predicate.rendered_ru.clone(),
+                            confidence: predicate.confidence,
+                            origin: CommitmentOrigin::OriginManual,
+                            turn_seq: 1,
+                            deps: Vec::new(),
+                            topic: predicate.topic.clone(),
+                        },
+                        0,
+                    ),
+                );
+            }
+            store.next_id = overlay.predicates.len();
+            let mut state = SystemState {
+                session_id: session_id.clone(),
+                ..SystemState::default()
+            };
+            state.semantic.semantic_commitments = Some(store);
+            candidate_db
+                .save_state(&session_id, &state)
+                .map_err(|error| anyhow::anyhow!("candidate session setup failed: {error}"))?;
+        }
+
+        let baseline_db =
+            qxfx0_persistence::Persistence::open(baseline_path.to_str().ok_or_else(|| {
+                anyhow::anyhow!("snapshot path is not utf-8: {}", baseline_path.display())
+            })?)
+            .map_err(|error| anyhow::anyhow!("baseline snapshot unreadable: {error}"))?;
+        let day = (now.max(0) / 86_400) as u64;
+        let mut cases = Vec::with_capacity(topic_list.len());
+        for (index, topic) in topic_list.iter().enumerate() {
+            let prompt = format!("Что такое {topic}?");
+            // M4: the measurement baseline stays V1 by law — pin it,
+            // never follow the flipped default.
+            let baseline_response = qxfx0_codex::journal::run_journal_turn_with_subject_authority(
+                &baseline_db,
+                &format!("rtab-baseline-{index}"),
+                &prompt,
+                day,
+                RendererAuthority::AuditedPlan,
+                qxfx0_pipeline::EssenceAblation::Enabled,
+                qxfx0_pipeline::SubjectAuthority::V1Authority,
+            )
+            .map_err(|error| anyhow::anyhow!("baseline turn failed on {topic}: {error}"))?;
+            let candidate_response = qxfx0_codex::journal::run_journal_turn_with_subject_authority(
+                &candidate_db,
+                &format!("rtab-candidate-{index}"),
+                &prompt,
+                day,
+                RendererAuthority::AuditedPlan,
+                qxfx0_pipeline::EssenceAblation::Enabled,
+                qxfx0_pipeline::SubjectAuthority::V1Authority,
+            )
+            .map_err(|error| anyhow::anyhow!("candidate turn failed on {topic}: {error}"))?;
+            let recovery = qxfx0_codex::felt::RECOVERY_RESPONSE;
+            cases.push(qxfx0_bridge::RuntimeAbCase {
+                prompt,
+                topic: topic.clone(),
+                regression: regression.contains(topic),
+                responses_equal: baseline_response == candidate_response,
+                baseline_blocked: baseline_response.trim() == recovery,
+                candidate_blocked: candidate_response.trim() == recovery,
+                baseline_response,
+                candidate_response,
+            });
+        }
+        let trial = qxfx0_bridge::run_runtime_ab_trial(
+            &overlay.version,
+            &overlay.checksum,
+            cases,
+            overlay.predicates.len(),
+            now,
+        );
+        let details = serde_json::to_string(&trial.cases)?;
+        db.save_promotion_evaluation(qxfx0_persistence::PromotionEvaluationRow {
+            evaluation_id: &trial.evaluation_id,
+            overlay_version: &trial.overlay_version,
+            corpus_version: &trial.corpus_version,
+            completed_at: trial.completed_at,
+            overlay_checksum: &trial.overlay_checksum,
+            automated_passed: trial.passed,
+            overlay_usage_cases: trial.overlay_usage_cases as i64,
+            details_json: &details,
+        })?;
+        Ok(trial)
+    }
+
+    /// Export a Released overlay's predicates as versioned machine JSON
+    /// for the human editor to merge into the pack sources (the U5.4
+    /// feed). Refuses anything but Released and binds the same two
+    /// evaluation rows `approve` required — the export carries the full
+    /// provenance chain, never a bare predicate list. Automation stops
+    /// at this file.
+    pub fn export_pack(
+        db: &qxfx0_persistence::Persistence,
+        version: &str,
+    ) -> anyhow::Result<qxfx0_bridge::PackExport> {
+        let current = Self::load_overlay(db, version)?;
+        let structural = db
+            .latest_passing_evaluation_for_method(
+                &current.version,
+                &current.checksum,
+                qxfx0_bridge::CORPUS_METHOD_STRUCTURAL,
+            )?
+            .map(|(id, _)| id)
+            .ok_or_else(|| {
+                anyhow::anyhow!(
+                    "overlay {version} has no bound structural evaluation: release implies both legs"
+                )
+            })?;
+        let runtime = db
+            .latest_passing_evaluation_for_method(
+                &current.version,
+                &current.checksum,
+                qxfx0_bridge::RUNTIME_AB_METHOD,
+            )?
+            .map(|(id, _)| id)
+            .ok_or_else(|| {
+                anyhow::anyhow!(
+                    "overlay {version} has no bound runtime A/B: release implies both legs"
+                )
+            })?;
+        qxfx0_bridge::render_pack_export(&current, &structural, &runtime)
+            .map_err(|error| anyhow::anyhow!("{error}"))
+    }
+
+    /// Revalidate an overlay under the current gate policy and baseline.
+    /// Report-only: the stored row is never touched (release is permanent),
+    /// the report is what the operator archives as the audit instrument.
+    pub fn revalidate(
+        db: &qxfx0_persistence::Persistence,
+        version: &str,
+    ) -> anyhow::Result<qxfx0_bridge::Revalidation> {
+        let overlay = Self::load_overlay(db, version)?;
+        Ok(qxfx0_bridge::revalidate(
+            &overlay,
+            &Self::policy(),
+            &Self::baseline_for_topic,
+        ))
+    }
+
+    /// The `relates_to` oracle for the corpus precheck: a canonical triple
+    /// collides with curated authority iff the embedded seed graph already
+    /// carries that exact (subject, relation, object). The seed graph is
+    /// process-global and static, so the oracle is deterministic.
+    fn relates_to_seed_graph(
+        topic: &str,
+        subject: &str,
+        relation: qxfx0_types::RelationType,
+        object: &str,
+    ) -> bool {
+        let _ = topic;
+        Self::curated_triple_set().contains(&(
+            subject.to_string(),
+            qxfx0_bridge::promotion::canonical_slug(relation),
+            object.to_string(),
+        ))
+    }
+
+    /// Release an Activated overlay (the human decision; permanent) and
+    /// point the active singleton at it. The previously-active version is
+    /// recorded as this overlay's parent — the rollback target.
+    pub fn release(
+        db: &qxfx0_persistence::Persistence,
+        version: &str,
+        now: i64,
+    ) -> anyhow::Result<qxfx0_bridge::Overlay> {
+        let current = Self::load_overlay(db, version)?;
+        let current_json = serde_json::to_string(&current)?;
+        let released = current
+            .release(now)
+            .map_err(|error| anyhow::anyhow!("{error}"))?;
+        let released = qxfx0_bridge::Overlay {
+            parent_version: db.load_active_promotion_overlay()?,
+            ..released
+        };
+        let json = serde_json::to_string(&released)?;
+        db.replace_promotion_overlay_if_matches(
+            &released.version,
+            &current_json,
+            promotion_status_name(released.status),
+            &json,
+            &released.checksum,
+        )?;
+        db.set_active_promotion_overlay(Some(version), now)?;
+        Ok(released)
+    }
+
+    /// Retire the active overlay: move the pointer to its parent (the
+    /// previous Released version, or none at the root). Released rows are
+    /// never edited — only the singleton moves.
+    pub fn rollback(
+        db: &qxfx0_persistence::Persistence,
+        now: i64,
+    ) -> anyhow::Result<Option<String>> {
+        let Some(active_version) = db.load_active_promotion_overlay()? else {
+            return Ok(None);
+        };
+        let active = Self::load_overlay(db, &active_version)?;
+        let target = qxfx0_bridge::rollback(&active).map_err(|error| anyhow::anyhow!("{error}"))?;
+        db.set_active_promotion_overlay(target.as_deref(), now)?;
+        Ok(target)
+    }
+
+    /// The active overlay version, if any.
+    pub fn active(db: &qxfx0_persistence::Persistence) -> anyhow::Result<Option<String>> {
+        Ok(db.load_active_promotion_overlay()?)
+    }
+
+    /// The overlay journal (newest creation first) for `promotion list`.
+    pub fn list(db: &qxfx0_persistence::Persistence) -> anyhow::Result<Vec<(String, String, i64)>> {
+        Ok(db.list_promotion_overlays()?)
+    }
+}
+
 /// Execute production health checks without mutating session state. Opening
 /// the database may apply the normal idempotent schema migration.
 pub fn run_doctor(db_path: &str) -> DoctorReport {
     let mut report = DoctorReport::default();
 
     match qxfx0_persistence::Persistence::open(db_path) {
-        Ok(db) => match db.health_check() {
-            Ok(violations) => report.checks.push(DoctorCheck {
-                name: "SQLite",
-                passed: violations.is_empty(),
-                details: if violations.is_empty() {
-                    format!(
-                        "schema v{}, quick_check/foreign keys/session states valid",
-                        db.schema_version().unwrap_or_default()
-                    )
-                } else {
-                    violations.join("; ")
-                },
-            }),
-            Err(error) => report.checks.push(DoctorCheck {
-                name: "SQLite",
-                passed: false,
-                details: error.to_string(),
-            }),
-        },
+        Ok(db) => {
+            match db.health_check() {
+                Ok(violations) => report.checks.push(DoctorCheck {
+                    name: "SQLite",
+                    passed: violations.is_empty(),
+                    details: if violations.is_empty() {
+                        format!(
+                            "schema v{}, quick_check/foreign keys/session states valid",
+                            db.schema_version().unwrap_or_default()
+                        )
+                    } else {
+                        violations.join("; ")
+                    },
+                }),
+                Err(error) => report.checks.push(DoctorCheck {
+                    name: "SQLite",
+                    passed: false,
+                    details: error.to_string(),
+                }),
+            }
+            match db.state_storage_audit() {
+                Ok(audit) => report.checks.push(DoctorCheck {
+                    name: "State storage v18",
+                    passed: audit.issues.is_empty(),
+                    details: if audit.issues.is_empty() {
+                        format!(
+                            "{} sessions: {} normalized rows, state_json removed",
+                            audit.total_sessions, audit.normalized_rows
+                        )
+                    } else {
+                        audit.issues.join("; ")
+                    },
+                }),
+                Err(error) => report.checks.push(DoctorCheck {
+                    name: "State storage v18",
+                    passed: false,
+                    details: error.to_string(),
+                }),
+            }
+        }
+        Err(qxfx0_persistence::PersistenceError::Migration(
+            qxfx0_persistence::MigrationError::LegacyRowsPending { count },
+        )) => report.checks.push(DoctorCheck {
+            name: "State storage v18",
+            passed: false,
+            details: format!(
+                "{count} legacy session row(s) pending offline normalization; stop writers, \
+                 create a verified backup, then run `qxfx0 --db {db_path} storage normalize-legacy`"
+            ),
+        }),
         Err(error) => report.checks.push(DoctorCheck {
             name: "SQLite",
             passed: false,
@@ -1047,6 +2039,69 @@ pub fn run_doctor(db_path: &str) -> DoctorReport {
         },
     });
 
+    let verb_count = qxfx0_morphology::verb_lexicon::lemma_count();
+    let verb_probe = qxfx0_morphology::verbs::conjugate_present(
+        "писать",
+        qxfx0_morphology::verbs::VerbPerson::FirstSingular,
+    ) == Some("пишу".into())
+        && qxfx0_morphology::verbs::past_tense(
+            "мочь",
+            qxfx0_types::morphology::Gender::Masculine,
+            qxfx0_types::morphology::Number::Singular,
+        ) == Some("мог".into());
+    let verbs_passed = verb_count >= 19_000 && verb_probe;
+    report.checks.push(DoctorCheck {
+        name: "Verb lexicon",
+        passed: verbs_passed,
+        details: if verbs_passed {
+            format!("{verb_count} digest-pinned verb paradigms; conjugation probes operational")
+        } else {
+            format!(
+                "verb lexicon degraded: {verb_count} lemmas, probes {}",
+                if verb_probe { "ok" } else { "failed" }
+            )
+        },
+    });
+
+    let adjective_count = qxfx0_morphology::adjective_lexicon::lemma_count();
+    let adjective_probe = qxfx0_morphology::lemmatize_surface("внутреннего") == "внутренний"
+        && qxfx0_morphology::adjective_lexicon::lookup("необратимый").and_then(|entry| {
+            entry.short_form(
+                qxfx0_types::morphology::Gender::Neuter,
+                qxfx0_types::morphology::Number::Singular,
+            )
+        }) == Some("необратимо");
+    let adjectives_passed = adjective_count >= 20_000 && adjective_probe;
+    report.checks.push(DoctorCheck {
+        name: "Adjective lexicon",
+        passed: adjectives_passed,
+        details: if adjectives_passed {
+            format!("{adjective_count} digest-pinned adjective paradigms; probes operational")
+        } else {
+            format!(
+                "adjective lexicon degraded: {adjective_count} lemmas, probes {}",
+                if adjective_probe { "ok" } else { "failed" }
+            )
+        },
+    });
+
+    let pronoun_count = qxfx0_morphology::pronoun_lexicon::lemma_count();
+    let pronoun_probe = qxfx0_morphology::lemmatize_surface("собой") == "себя"
+        && qxfx0_morphology::lemmatize_surface("мной") == "я";
+    let pronouns_passed = pronoun_count >= 40 && pronoun_probe;
+    report.checks.push(DoctorCheck {
+        name: "Pronoun lexicon",
+        passed: pronouns_passed,
+        details: if pronouns_passed {
+            format!("{pronoun_count} digest-pinned closed-class paradigms")
+        } else {
+            format!(
+                "pronoun lexicon degraded: {pronoun_count} lemmas, probes {}",
+                if pronoun_probe { "ok" } else { "failed" }
+            )
+        },
+    });
+
     let code_graph = build_full_registry();
     let mut code_violations = code_graph.validate();
     let type_edges = code_graph
@@ -1136,34 +2191,83 @@ pub fn run_doctor(db_path: &str) -> DoctorReport {
         },
     });
 
-    report
-}
-
-/// Build a freshly seeded `SystemState` for a given session id.
-pub fn fresh_state(session_id: &str) -> SystemState {
-    SystemState {
-        session_id: session_id.to_string(),
-        semantic: SemanticState {
-            runtime_graph: seed_graph(),
-            ..Default::default()
+    // Self-layer V2 canonical invariants (ADR-0043 U2/U3): the pure port of
+    // the Haskell subject core must satisfy its own laws before any
+    // pipeline integration is allowed to consume it.
+    let essence_v2_violations = qxfx0_self_v2::validate_invariants();
+    report.checks.push(DoctorCheck {
+        name: "Self layer V2",
+        passed: essence_v2_violations.is_empty(),
+        details: if essence_v2_violations.is_empty() {
+            "conatus builtin weights positive; essence defaults coherent; empty carrier never commits; salience + deliberation builtins coherent"
+                .into()
+        } else {
+            essence_v2_violations.join("; ")
         },
-        ..Default::default()
-    }
-}
+    });
 
-/// Load existing state for the session, or create a fresh one seeded with the
-/// knowledge graph. Any persistence error other than "no such session row"
-/// (which `Persistence::load_state` already maps to `Ok(None)`) is propagated
-/// via `?` so the caller can surface it to the user.
-pub fn load_or_create_state(
-    db: &qxfx0_persistence::Persistence,
-    session_id: &str,
-) -> anyhow::Result<SystemState> {
-    match db.load_state(session_id) {
-        Ok(Some(state)) => Ok(state),
-        Ok(None) => Ok(fresh_state(session_id)),
-        Err(e) => Err(anyhow::anyhow!(e)),
-    }
+    // Learning bridge invariants (ADR-0043 U4): the between-turn algebra
+    // must be sound before any promotion door (U5) can open, and the
+    // default build must carry no network surface — privacy as an
+    // architectural fact.
+    let bridge_violations = qxfx0_bridge::validate_bridge_invariants();
+    let bridge_network_free = !cfg!(feature = "llm-candidates");
+    report.checks.push(DoctorCheck {
+        name: "Learning bridge",
+        passed: bridge_violations.is_empty() && bridge_network_free,
+        details: if bridge_violations.is_empty() {
+            "corroboration ladder bounded; promotion thresholds in range; decay/retire total; no network in the default build".into()
+        } else {
+            bridge_violations.join("; ")
+        },
+    });
+
+    // Promotion boundary invariants (ADR-0043 U5): the gate policy, the
+    // informativeness floor and the lifecycle transition table (release is
+    // permanent, rollback retires only the pointer) must all be coherent
+    // before the human-release door means anything.
+    let promotion_violations = qxfx0_bridge::promotion::validate_promotion_invariants();
+    report.checks.push(DoctorCheck {
+        name: "Promotion boundary",
+        passed: promotion_violations.is_empty(),
+        details: if promotion_violations.is_empty() {
+            "gate policy versioned+checksummed; semantic-gain floor in range; lifecycle transitions and release immutability enforceable".into()
+        } else {
+            promotion_violations.join("; ")
+        },
+    });
+
+    // FELT evidence invariants (ADR-0043 U6): the six-gate thresholds are
+    // the law — a future edit that lowers the ten-turn floor or empties
+    // the recovery literal must fail loudly here instead of silently
+    // passing thinner sessions.
+    let felt_violations = qxfx0_codex::felt::validate_felt_invariants();
+    report.checks.push(DoctorCheck {
+        name: "Felt evidence",
+        passed: felt_violations.is_empty(),
+        details: if felt_violations.is_empty() {
+            "six gates intact; ten-turn floor, two-turn definition, two-topic distinction; recovery literal non-empty".into()
+        } else {
+            felt_violations.join("; ")
+        },
+    });
+
+    // Flip readiness invariants (ADR-0043 U6.2): the proposal thresholds
+    // (plural sustained sessions, violation bound one below the B2
+    // hysteresis window) must stay coherent, or a drifted constant could
+    // put an unearned flip proposal on the table.
+    let flip_violations = qxfx0_codex::flip::validate_flip_invariants();
+    report.checks.push(DoctorCheck {
+        name: "Flip readiness",
+        passed: flip_violations.is_empty(),
+        details: if flip_violations.is_empty() {
+            "five rubrics intact; plural sustained sessions; violation bound one below the hysteresis window".into()
+        } else {
+            flip_violations.join("; ")
+        },
+    });
+
+    report
 }
 
 /// DialogueSession encapsulates the state and tools needed for a conversation.
@@ -1192,7 +2296,7 @@ impl DialogueSession {
             session_id: self.state.session_id.clone(),
         };
         // 1. Try the standard semantic pipeline
-        let output = process_turn(&input, &mut self.state);
+        let output = process_turn_with_options(&input, &mut self.state, TurnOptions::new());
 
         // 2. If the response is empty or looks like a request for code/action,
         // we can integrate the CodeOrchestrator here.
@@ -1210,35 +2314,49 @@ impl DialogueSession {
             output.response
         };
 
-        self.db.save_state(&self.state.session_id, &self.state)?;
+        let session_id = self.state.session_id.clone();
+        save_journal_state(&self.db, &session_id, &mut self.state)?;
         Ok(final_response)
     }
 }
 
 /// Run a single turn through the pipeline (mirrors the `Turn` CLI branch).
 /// Persists before returning the response text — see H4 in the audit.
+/// Follows the default subject authority (M4 flip).
 pub fn run_turn(
     db: &qxfx0_persistence::Persistence,
     session_id: &str,
     text: &str,
 ) -> anyhow::Result<String> {
-    run_turn_with_renderer(db, session_id, text, RendererAuthority::LegacyShadow)
+    run_turn_with_renderer(
+        db,
+        session_id,
+        text,
+        RendererAuthority::LegacyShadow,
+        SubjectAuthority::default(),
+    )
 }
 
-/// Run one turn with explicit authority for admitted content-plan rendering.
 pub fn run_turn_with_renderer(
     db: &qxfx0_persistence::Persistence,
     session_id: &str,
     text: &str,
     renderer_authority: RendererAuthority,
+    subject_authority: SubjectAuthority,
 ) -> anyhow::Result<String> {
     let mut state = load_or_create_state(db, session_id)?;
     let input = TurnInput {
         raw_text: text.to_string(),
         session_id: session_id.to_string(),
     };
-    let output = process_turn_with_renderer(&input, &mut state, renderer_authority);
-    db.save_state(session_id, &state)?;
+    let output = process_turn_with_options(
+        &input,
+        &mut state,
+        TurnOptions::new()
+            .with_renderer(renderer_authority)
+            .with_subject_authority(subject_authority),
+    );
+    save_journal_state(db, session_id, &mut state)?;
     Ok(output.response)
 }
 
@@ -1260,30 +2378,37 @@ pub fn run_turn_with_renderer_and_stance_provenance(
         renderer_authority,
         qxfx0_pipeline::StanceProvenanceMode::RecordAffirmedSystemDecision,
     );
-    db.save_state(session_id, &state)?;
+    save_journal_state(db, session_id, &mut state)?;
     Ok(output.response)
 }
 
 /// Run one normal persisted turn while returning observation-only doubt
 /// evidence for an external sink. The trace never enters `SystemState`.
+/// `essence_v2_ablation` selects the B2 control arm (ADR-0043 U2); the CLI
+/// passes `Enabled` unless `--essence-v2-ablation` says otherwise.
 pub fn run_turn_with_renderer_doubt_shadow_trace(
     db: &qxfx0_persistence::Persistence,
     session_id: &str,
     text: &str,
     renderer_authority: RendererAuthority,
+    essence_v2_ablation: EssenceAblation,
+    subject_authority: SubjectAuthority,
 ) -> anyhow::Result<DoubtShadowTracedTurn> {
     let mut state = load_or_create_state(db, session_id)?;
     let input = TurnInput {
         raw_text: text.to_string(),
         session_id: session_id.to_string(),
     };
-    let (output, trace) = process_turn_with_trace_and_renderer_and_doubt_shadow(
+    let (output, trace) = process_turn_with_options_and_trace(
         &input,
         &mut state,
-        renderer_authority,
-        DoubtShadowMode::TraceOnly,
+        TurnOptions::new()
+            .with_renderer(renderer_authority)
+            .with_doubt_shadow(DoubtShadowMode::TraceOnly)
+            .with_essence_v2_ablation(essence_v2_ablation)
+            .with_subject_authority(subject_authority),
     );
-    db.save_state(session_id, &state)?;
+    save_journal_state(db, session_id, &mut state)?;
     Ok(DoubtShadowTracedTurn {
         response: output.response,
         trace,
@@ -1297,19 +2422,22 @@ pub fn run_turn_with_renderer_anomaly_shadow_trace(
     session_id: &str,
     text: &str,
     renderer_authority: RendererAuthority,
+    subject_authority: SubjectAuthority,
 ) -> anyhow::Result<DoubtShadowTracedTurn> {
     let mut state = load_or_create_state(db, session_id)?;
     let input = TurnInput {
         raw_text: text.to_string(),
         session_id: session_id.to_string(),
     };
-    let (output, trace) = process_turn_with_trace_and_renderer_and_anomaly_shadow(
+    let (output, trace) = process_turn_with_options_and_trace(
         &input,
         &mut state,
-        renderer_authority,
-        AnomalyShadowMode::TraceOnly,
+        TurnOptions::new()
+            .with_renderer(renderer_authority)
+            .with_anomaly_shadow(AnomalyShadowMode::TraceOnly)
+            .with_subject_authority(subject_authority),
     );
-    db.save_state(session_id, &state)?;
+    save_journal_state(db, session_id, &mut state)?;
     Ok(DoubtShadowTracedTurn {
         response: output.response,
         trace,
@@ -1329,15 +2457,16 @@ pub fn run_turn_with_renderer_cognitive_pilot(
         raw_text: text.into(),
         session_id: session_id.into(),
     };
-    let (output, trace) = process_turn_with_trace_and_renderer_and_features_and_suppression(
+    let (output, trace) = process_turn_with_options_and_trace(
         &input,
         &mut state,
-        renderer_authority,
-        DoubtShadowMode::Disabled,
-        clarification,
-        suppression,
+        TurnOptions::new()
+            .with_renderer(renderer_authority)
+            .with_doubt_shadow(DoubtShadowMode::Disabled)
+            .with_clarification(clarification)
+            .with_suppression(suppression),
     );
-    db.save_state(session_id, &state)?;
+    save_journal_state(db, session_id, &mut state)?;
     Ok(DoubtShadowTracedTurn {
         response: output.response,
         trace,
@@ -1364,8 +2493,12 @@ pub fn run_turn_with_renderer_diagnostics(
         raw_text: text.to_string(),
         session_id: session_id.to_string(),
     };
-    let (output, pipeline) =
-        process_turn_with_timing_and_renderer(&input, &mut state, renderer_authority);
+    let (output, pipeline) = process_turn_with_options_and_timing(
+        &input,
+        &mut state,
+        TurnOptions::new().with_renderer(renderer_authority),
+    );
+    stamp_practice_today(&mut state);
     let db_save = db.save_state_with_timings(session_id, &state)?;
     Ok(build_diagnosed_turn(
         &state,
@@ -1380,11 +2513,14 @@ pub fn run_turn_with_renderer_diagnostics(
 
 /// Run one turn with both existing timing diagnostics and doubt shadow trace
 /// evidence. This preserves the normal single processing/persistence path.
+/// `essence_v2_ablation` selects the B2 control arm (ADR-0043 U2).
 pub fn run_turn_with_renderer_diagnostics_and_doubt_shadow_trace(
     db: &qxfx0_persistence::Persistence,
     session_id: &str,
     text: &str,
     renderer_authority: RendererAuthority,
+    essence_v2_ablation: EssenceAblation,
+    subject_authority: SubjectAuthority,
 ) -> anyhow::Result<(
     DiagnosedTurn,
     qxfx0_pipeline::execution_trace::PipelineTrace,
@@ -1397,12 +2533,16 @@ pub fn run_turn_with_renderer_diagnostics_and_doubt_shadow_trace(
         raw_text: text.to_string(),
         session_id: session_id.to_string(),
     };
-    let (output, pipeline, trace) = process_turn_with_timing_trace_and_renderer_and_doubt_shadow(
+    let (output, pipeline, trace) = process_turn_with_options_timing_and_trace(
         &input,
         &mut state,
-        renderer_authority,
-        DoubtShadowMode::TraceOnly,
+        TurnOptions::new()
+            .with_renderer(renderer_authority)
+            .with_doubt_shadow(DoubtShadowMode::TraceOnly)
+            .with_essence_v2_ablation(essence_v2_ablation)
+            .with_subject_authority(subject_authority),
     );
+    stamp_practice_today(&mut state);
     let db_save = db.save_state_with_timings(session_id, &state)?;
     Ok((
         build_diagnosed_turn(
@@ -1437,12 +2577,14 @@ pub fn run_turn_with_renderer_diagnostics_and_anomaly_shadow_trace(
         raw_text: text.to_string(),
         session_id: session_id.to_string(),
     };
-    let (output, pipeline, trace) = process_turn_with_timing_trace_and_renderer_and_anomaly_shadow(
+    let (output, pipeline, trace) = process_turn_with_options_timing_and_trace(
         &input,
         &mut state,
-        renderer_authority,
-        AnomalyShadowMode::TraceOnly,
+        TurnOptions::new()
+            .with_renderer(renderer_authority)
+            .with_anomaly_shadow(AnomalyShadowMode::TraceOnly),
     );
+    stamp_practice_today(&mut state);
     let db_save = db.save_state_with_timings(session_id, &state)?;
     Ok((
         build_diagnosed_turn(
@@ -1477,14 +2619,16 @@ pub fn run_turn_with_renderer_diagnostics_and_cognitive_pilot(
         raw_text: text.into(),
         session_id: session_id.into(),
     };
-    let (output, pipeline, trace) = process_turn_with_timing_trace_and_features_and_suppression(
+    let (output, pipeline, trace) = process_turn_with_options_timing_and_trace(
         &input,
         &mut state,
-        renderer_authority,
-        DoubtShadowMode::Disabled,
-        clarification,
-        suppression,
+        TurnOptions::new()
+            .with_renderer(renderer_authority)
+            .with_doubt_shadow(DoubtShadowMode::Disabled)
+            .with_clarification(clarification)
+            .with_suppression(suppression),
     );
+    stamp_practice_today(&mut state);
     let db_save = db.save_state_with_timings(session_id, &state)?;
     Ok((
         build_diagnosed_turn(
@@ -1643,6 +2787,39 @@ mod tests {
     }
 
     #[test]
+    fn authority_report_rejects_an_oversized_jsonl_line() {
+        let path = authority_trace_path("oversized-line");
+        let _ = std::fs::remove_file(&path);
+        std::fs::write(&path, vec![b'x'; MAX_AUTHORITY_TRACE_LINE_BYTES + 1])
+            .expect("write oversized trace line");
+
+        let error = authority_report([&path], false, AuthorityReportScope::All)
+            .expect_err("oversized line must be rejected");
+        let message = error.to_string();
+        assert!(message.contains("line 1"), "{message}");
+        assert!(message.contains("byte limit"), "{message}");
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn authority_report_rejects_non_utf8_with_path_and_line_context() {
+        let path = authority_trace_path("non-utf8");
+        let _ = std::fs::remove_file(&path);
+        std::fs::write(&path, [0xff, b'\n']).expect("write non-UTF-8 trace line");
+
+        let error = authority_report([&path], false, AuthorityReportScope::All)
+            .expect_err("non-UTF-8 line must be rejected");
+        let message = error.to_string();
+        assert!(message.contains("line 1"), "{message}");
+        assert!(message.contains("not UTF-8"), "{message}");
+        assert!(
+            message.contains(path.to_string_lossy().as_ref()),
+            "{message}"
+        );
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn authority_report_counts_denial_before_render() {
         let db = qxfx0_persistence::Persistence::open_memory().expect("open memory db");
         let traced = run_turn_with_v2_authority_trace(
@@ -1734,11 +2911,14 @@ mod tests {
             "audited-plan-session",
             "что такое свобода?",
             RendererAuthority::AuditedPlan,
+            SubjectAuthority::V1Authority,
         )
         .expect("turn should succeed");
 
         assert!(response.starts_with("Тезис: свобода предполагает возможность выбора."));
-        assert!(response.ends_with("Проверка: верно ли это?"));
+        assert!(
+            response.ends_with("Проверка: верно ли, что свобода предполагает возможность выбора?")
+        );
     }
 
     /// M7.2 — chat-mode EOF must still persist state. We spawn the actual
@@ -1830,18 +3010,18 @@ mod tests {
         {
             let db = qxfx0_persistence::Persistence::open(&db_path).expect("open");
             // Use the persistence API to insert a valid row first (so the
-            // table exists), then overwrite the JSON column with garbage
-            // through a side-channel `rusqlite::Connection`.
+            // table exists), then overwrite an authoritative split column with
+            // garbage through a side-channel `rusqlite::Connection`.
             db.save_state("corrupt-session", &fresh_state("corrupt-session"))
                 .expect("initial save");
         }
 
-        // Corrupt the JSON column directly.
+        // Corrupt the authoritative dialogue column directly.
         {
             use rusqlite::{params, Connection};
             let conn = Connection::open(&db_path).expect("open conn");
             conn.execute(
-                "UPDATE runtime_sessions SET state_json = ?1 WHERE id = ?2",
+                "UPDATE runtime_sessions SET dialogue_json = ?1 WHERE id = ?2",
                 params!["{not valid json", "corrupt-session"],
             )
             .expect("corrupt row");
@@ -1908,6 +3088,7 @@ mod tests {
             session_id,
             text,
             RendererAuthority::LegacyShadow,
+            SubjectAuthority::V1Authority,
         )
         .expect("normal turn");
         let traced = run_turn_with_renderer_doubt_shadow_trace(
@@ -1915,6 +3096,8 @@ mod tests {
             session_id,
             text,
             RendererAuthority::LegacyShadow,
+            EssenceAblation::Enabled,
+            SubjectAuthority::V1Authority,
         )
         .expect("trace-only turn");
         assert_eq!(traced.response, standard);
@@ -1963,20 +3146,54 @@ mod tests {
                 .filter(|check| !check.passed)
                 .collect::<Vec<_>>()
         );
-        assert_eq!(report.checks.len(), 11);
+        assert_eq!(report.checks.len(), 20);
+        assert!(report
+            .checks
+            .iter()
+            .any(|check| check.name == "State storage v18" && check.passed));
+        let storage = report
+            .checks
+            .iter()
+            .find(|check| check.name == "State storage v18")
+            .expect("state storage check");
+        assert!(
+            storage
+                .details
+                .contains("0 sessions: 0 normalized rows, state_json removed"),
+            "{}",
+            storage.details
+        );
         assert!(report
             .checks
             .iter()
             .any(|check| check.name == "Performance diagnostics" && check.passed));
+        assert!(report
+            .checks
+            .iter()
+            .any(|check| check.name == "Learning bridge" && check.passed));
+        assert!(report
+            .checks
+            .iter()
+            .any(|check| check.name == "Promotion boundary" && check.passed));
+        assert!(report
+            .checks
+            .iter()
+            .any(|check| check.name == "Felt evidence" && check.passed));
+        assert!(report
+            .checks
+            .iter()
+            .any(|check| check.name == "Flip readiness" && check.passed));
         let content_assets = report
             .checks
             .iter()
             .find(|check| check.name == "Content plan assets")
             .expect("content plan assets check");
-        assert!(content_assets.details.contains("argued_topics_admitted=30"));
         assert!(content_assets
             .details
-            .contains("content_predicates_total=69"));
+            .contains("argued_topics_admitted=141"));
+        assert!(content_assets
+            .details
+            .contains("content_predicates_total=291"));
         let _ = std::fs::remove_file(path);
     }
 
@@ -1989,6 +3206,342 @@ mod tests {
         assert!(metrics.response_probe_healthy);
         assert!(metrics.threshold_violations(u64::MAX, u64::MAX).is_empty());
         assert!(metrics.to_prometheus().contains("qxfx0_database_bytes"));
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(format!("{}-wal", path.display()));
+        let _ = std::fs::remove_file(format!("{}-shm", path.display()));
+    }
+
+    #[test]
+    fn test_bridge_maintenance_spares_topic_touching_edges() {
+        use qxfx0_bridge::{encode_store, BridgeEdge, RuntimeEdgeStore};
+        use qxfx0_types::atom::AtomId;
+        use qxfx0_types::RelationType;
+
+        let path =
+            std::env::temp_dir().join(format!("qxfx0-bridge-maintain-{}.db", std::process::id()));
+        let db_path = path.to_string_lossy().to_string();
+        let session_id = format!("bridge-maintain-{}", std::process::id());
+
+        let db = qxfx0_persistence::Persistence::open(&db_path).unwrap();
+        let mut state = SystemState {
+            session_id: session_id.clone(),
+            ..SystemState::default()
+        };
+        state.dialogue.turn_count = 3;
+        state.dialogue.last_topic = Some("свобода".into());
+        db.save_state(&session_id, &state).unwrap();
+
+        // Two edges. `свобода -> выбор` touches the session topic and is
+        // spared; the `разум -> мысль` edge is off-topic and decays from
+        // 0.31 (×0.95 = 0.2945 < 0.3) into retirement.
+        let mut store = RuntimeEdgeStore::new();
+        let on_topic = BridgeEdge::new(
+            AtomId::new("свобода"),
+            AtomId::new("выбор"),
+            RelationType::RelRelatedTo,
+            "свобода",
+            0.31,
+        );
+        let off_topic = BridgeEdge::new(
+            AtomId::new("разум"),
+            AtomId::new("мысль"),
+            RelationType::RelRelatedTo,
+            "разум",
+            0.31,
+        );
+        store.insert((on_topic.from.clone(), on_topic.to.clone()), on_topic);
+        store.insert((off_topic.from.clone(), off_topic.to.clone()), off_topic);
+        db.save_bridge_edges(&session_id, Some(&encode_store(&store).unwrap()))
+            .unwrap();
+
+        // A second session carries no bridge store: the maintenance pass
+        // must skip it entirely (the bridge sleeps).
+        let sleeper = format!("bridge-sleeper-{}", std::process::id());
+        let mut sleeper_state = SystemState {
+            session_id: sleeper.clone(),
+            ..SystemState::default()
+        };
+        sleeper_state.dialogue.turn_count = 1;
+        db.save_state(&sleeper, &sleeper_state).unwrap();
+        assert!(db.load_bridge_edges(&sleeper).unwrap().is_none());
+
+        let report = run_bridge_maintenance(&db_path).unwrap();
+        assert_eq!(report.sessions_touched, 1, "only the seeded session ran");
+        assert_eq!(report.sessions[0].session_id, session_id);
+        assert_eq!(report.sessions[0].edges_before, 2);
+        assert_eq!(
+            report.sessions[0].edges_after, 1,
+            "the off-topic edge retired"
+        );
+        assert_eq!(report.sessions[0].runtime_edges_after, 1);
+        assert_eq!(report.total_edges_before, 2);
+        assert_eq!(report.total_edges_after, 1);
+
+        // The decayed store persisted: the surviving edge is exactly the
+        // on-topic pair, and the sleeper still carries no row.
+        let remaining = db.load_bridge_edges(&session_id).unwrap().unwrap();
+        let decoded: RuntimeEdgeStore = qxfx0_bridge::decode_store(&remaining).unwrap();
+        assert!(decoded.contains_key(&(AtomId::new("свобода"), AtomId::new("выбор"))));
+        assert!(!decoded.contains_key(&(AtomId::new("разум"), AtomId::new("мысль"))));
+        assert!(db.load_bridge_edges(&sleeper).unwrap().is_none());
+
+        // A second run is idempotent: the surviving edge touches the topic
+        // and has no decay to apply.
+        let second = run_bridge_maintenance(&db_path).unwrap();
+        assert_eq!(second.sessions[0].edges_before, 1);
+        assert_eq!(second.sessions[0].edges_after, 1);
+
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(format!("{}-wal", path.display()));
+        let _ = std::fs::remove_file(format!("{}-shm", path.display()));
+    }
+
+    #[test]
+    fn admission_universe_excludes_provisional_atoms() {
+        use qxfx0_types::atom::{Atom, AtomCategory, AtomId};
+        let db = qxfx0_persistence::Persistence::open_memory().expect("open memory db");
+        let mut state = SystemState {
+            session_id: "provisional-blind".into(),
+            ..SystemState::default()
+        };
+        state.semantic.runtime_graph.atoms.insert(
+            AtomId::new("ксеномодус"),
+            Atom {
+                id: AtomId::new("ксеномодус"),
+                display: "ксеномодус".into(),
+                category: AtomCategory::CatProvisional,
+            },
+        );
+        state.semantic.runtime_graph.atoms.insert(
+            AtomId::new("свобода"),
+            Atom {
+                id: AtomId::new("свобода"),
+                display: "свобода".into(),
+                category: AtomCategory::CatConcept,
+            },
+        );
+        db.save_state("provisional-blind", &state).unwrap();
+        let known = PromotionSurface::known_atoms(&db).unwrap();
+        assert!(known.contains(&AtomId::new("свобода")));
+        assert!(
+            !known.contains(&AtomId::new("ксеномодус")),
+            "provisional content is never promotion-admissible"
+        );
+    }
+
+    #[test]
+    fn test_promotion_lifecycle_draft_approve_release_rollback() {
+        use qxfx0_bridge::{BridgeEdge, BridgeEdgeSource, RuntimeEdgeStore};
+        use qxfx0_types::atom::{Atom, AtomCategory, AtomId};
+        use qxfx0_types::RelationType;
+
+        let path = std::env::temp_dir().join(format!("qxfx0-promotion-{}.db", std::process::id()));
+        let db_path = path.to_string_lossy().to_string();
+        let session_id = format!("promo-{}", std::process::id());
+        let db = qxfx0_persistence::Persistence::open(&db_path).unwrap();
+        let mut state = SystemState {
+            session_id: session_id.clone(),
+            ..SystemState::default()
+        };
+        state.dialogue.turn_count = 5;
+        // The admission bar needs real grounded atoms: seed them into the
+        // runtime graph (the same bar the draft will check them against).
+        for (atom, category) in [
+            ("свобода", AtomCategory::CatTopic),
+            ("предприимчивость", AtomCategory::CatConcept),
+        ] {
+            state.semantic.runtime_graph.atoms.insert(
+                AtomId::new(atom),
+                Atom {
+                    id: AtomId::new(atom),
+                    display: atom.into(),
+                    category,
+                },
+            );
+        }
+        db.save_state(&session_id, &state).unwrap();
+
+        // Seed one Promoted bridge edge on the curated topic "свобода":
+        // counterpoint exists in the registry, both endpoints are known,
+        // and the object is novel against the baseline (so the gate has a
+        // deterministic pass).
+        let edge = BridgeEdge {
+            from: AtomId::new("свобода"),
+            to: AtomId::new("предприимчивость"),
+            rel_type: RelationType::RelRequires,
+            topic: "свобода".into(),
+            confidence: 0.9,
+            co_occurrence: 5,
+            weight: 0.9,
+            source: BridgeEdgeSource::Promoted,
+        };
+        let mut store = RuntimeEdgeStore::new();
+        store.insert((edge.from.clone(), edge.to.clone()), edge);
+        db.save_bridge_edges(
+            &session_id,
+            Some(&qxfx0_bridge::encode_store(&store).unwrap()),
+        )
+        .unwrap();
+
+        // Draft: a fresh overlay with exactly one admitted predicate.
+        let (overlay, exclusions) = PromotionSurface::draft(&db, 100).unwrap();
+        assert!(exclusions.is_empty(), "{exclusions:?}");
+        assert_eq!(overlay.predicates.len(), 1);
+        assert!(overlay.version.starts_with("overlay-"));
+        assert_eq!(PromotionSurface::active(&db).unwrap(), None);
+
+        // A Draft cannot release before activation.
+        assert!(PromotionSurface::release(&db, &overlay.version, 101).is_err());
+
+        // approve requires a passing evaluation bound to this exact content.
+        assert!(
+            PromotionSurface::approve(&db, &overlay.version, 102).is_err(),
+            "activation without a prior precheck must fail"
+        );
+
+        // Draft -> evaluate (both legs) -> approve -> release.
+        let trial = PromotionSurface::evaluate(&db, &overlay.version, &[], 102).unwrap();
+        assert!(
+            trial.passed,
+            "the admitted triple must survive its own precheck"
+        );
+        // approve binds to both methods: structural alone must not open
+        // the activation door.
+        assert!(
+            PromotionSurface::approve(&db, &overlay.version, 103).is_err(),
+            "structural-only evaluation must not satisfy approve"
+        );
+        let ab =
+            PromotionSurface::evaluate_runtime(&db, &db_path, &overlay.version, &[], 103).unwrap();
+        assert!(
+            ab.passed,
+            "one admitted triple must not drift the regression corpus: {ab:?}"
+        );
+        assert_eq!(ab.corpus_version, qxfx0_bridge::RUNTIME_AB_METHOD);
+        assert!(ab.regression_cases >= 1);
+        assert_eq!(ab.regression_identical, ab.regression_cases);
+        assert!(ab.blocked_equal);
+        assert!(
+            ab.overlay_diverged >= 1,
+            "the held overlay position must surface on its own topic: {ab:?}"
+        );
+        let activated = PromotionSurface::approve(&db, &overlay.version, 104).unwrap();
+        assert_eq!(activated.status, qxfx0_bridge::OverlayStatus::Activated);
+        // The feed refuses anything but Released: an Activated overlay
+        // must not flow toward the pack.
+        assert!(
+            PromotionSurface::export_pack(&db, &overlay.version).is_err(),
+            "activated overlay must not export"
+        );
+        let released = PromotionSurface::release(&db, &overlay.version, 104).unwrap();
+        assert_eq!(released.status, qxfx0_bridge::OverlayStatus::Released);
+        assert_eq!(
+            PromotionSurface::active(&db).unwrap().as_deref(),
+            Some(overlay.version.as_str())
+        );
+
+        // Release is permanent: a second release of the same version is
+        // refused, and a second draft over unchanged evidence is a no-op
+        // (content-addressed, no new row).
+        assert!(PromotionSurface::release(&db, &overlay.version, 105).is_err());
+        let (redraft, _) = PromotionSurface::draft(&db, 106).unwrap();
+        assert_eq!(redraft.version, overlay.version);
+
+        // Rollback retires the pointer (parent is none at the root) without
+        // editing the released row.
+        let target = PromotionSurface::rollback(&db, 107).unwrap();
+        assert_eq!(target, None);
+        assert_eq!(PromotionSurface::active(&db).unwrap(), None);
+        // The released overlay remains in the journal, immutable.
+        let journal = PromotionSurface::list(&db).unwrap();
+        assert!(journal
+            .iter()
+            .any(|(version, status, _)| version == &overlay.version && status == "Released"));
+
+        // The editorial feed: Released exports with the full provenance
+        // chain bound at approve time.
+        let feed = PromotionSurface::export_pack(&db, &overlay.version).unwrap();
+        assert_eq!(feed.schema, qxfx0_bridge::PACK_EXPORT_SCHEMA);
+        assert_eq!(feed.overlay_version, overlay.version);
+        assert_eq!(feed.overlay_checksum, overlay.checksum);
+        assert_eq!(feed.structural_evaluation, trial.evaluation_id);
+        assert_eq!(feed.runtime_evaluation, ab.evaluation_id);
+        assert_eq!(feed.predicates.len(), 1);
+        assert_eq!(feed.predicates[0].topic, overlay.predicates[0].topic);
+        // Round-trip: the feed parses back to itself (the editor's merge
+        // starts from exactly these bytes).
+        let roundtrip: qxfx0_bridge::PackExport =
+            serde_json::from_str(&serde_json::to_string(&feed).unwrap()).unwrap();
+        assert_eq!(roundtrip, feed);
+
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(format!("{}-wal", path.display()));
+        let _ = std::fs::remove_file(format!("{}-shm", path.display()));
+    }
+
+    #[test]
+    fn test_promotion_draft_with_imports_mixes_evidence_idempotently() {
+        use qxfx0_types::atom::{Atom, AtomCategory, AtomId};
+
+        let path =
+            std::env::temp_dir().join(format!("qxfx0-promotion-import-{}.db", std::process::id()));
+        let db_path = path.to_string_lossy().to_string();
+        let session_id = format!("promo-import-{}", std::process::id());
+        let db = qxfx0_persistence::Persistence::open(&db_path).unwrap();
+        let mut state = SystemState {
+            session_id: session_id.clone(),
+            ..SystemState::default()
+        };
+        state.dialogue.turn_count = 2;
+        // The session graph grounds "свобода" and "выбор": both the runtime
+        // edge (below) and the import row resolve against the same atoms.
+        for (atom, category) in [
+            ("свобода", AtomCategory::CatTopic),
+            ("выбор", AtomCategory::CatConcept),
+        ] {
+            state.semantic.runtime_graph.atoms.insert(
+                AtomId::new(atom),
+                Atom {
+                    id: AtomId::new(atom),
+                    display: atom.into(),
+                    category,
+                },
+            );
+        }
+        db.save_state(&session_id, &state).unwrap();
+
+        let line_resolvable = r#"{"topic":"свобода","graph_atom_id":"свобода","predicates":[{"en":"freedom requires choice","kind":"rel","ru":"свобода требует выбор"}],"reasons":[]}"#;
+        let fixture = format!("{line_resolvable}\nnot json at all\n");
+        let report = PromotionSurface::draft_with_imports(&db, 200, Some(fixture.as_bytes()))
+            .expect("mixed draft must not fail on one malformed line");
+        assert_eq!(report.imported, 1, "the rel row must resolve");
+        assert_eq!(
+            report.import_refusals.len(),
+            1,
+            "the malformed line is refused"
+        );
+        assert_eq!(
+            report.overlay.predicates.len(),
+            1,
+            "imported novel triple must clear an empty-topic baseline: {:?}",
+            report.exclusions
+        );
+        assert!(report.overlay.version.starts_with("overlay-"));
+
+        // Idempotent: the same bytes re-draft to the same version, with no
+        // duplicate row and no duplicate predicate.
+        let retry =
+            PromotionSurface::draft_with_imports(&db, 201, Some(fixture.as_bytes())).unwrap();
+        assert_eq!(retry.overlay.version, report.overlay.version);
+        let listed = PromotionSurface::list(&db).unwrap();
+        assert_eq!(
+            listed
+                .iter()
+                .filter(|(version, _, _)| version == &report.overlay.version)
+                .count(),
+            1
+        );
+
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(format!("{}-wal", path.display()));
         let _ = std::fs::remove_file(format!("{}-shm", path.display()));

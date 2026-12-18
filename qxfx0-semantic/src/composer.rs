@@ -35,7 +35,25 @@ impl PropositionParser {
     }
 
     /// Parse user input into a typed proposition.
+    /// Parse input into a proposition, then normalize subject/object
+    /// spans through the NP chunker (ADR-0045 A1). The chunker returns
+    /// `None` wherever it finds no noun — those spans pass through
+    /// byte-identically — and single-word subjects chunk to themselves,
+    /// so drift is confined to multi-word spans the chunker improves.
     pub fn parse(input: &str) -> ParsedProposition {
+        let mut proposition = Self::parse_inner(input);
+        if let Some(chunked) = crate::noun_phrase::chunk_noun_phrase(&proposition.subject) {
+            proposition.subject = chunked;
+        }
+        if let Some(object) = proposition.object.as_deref() {
+            if let Some(chunked) = crate::noun_phrase::chunk_noun_phrase(object) {
+                proposition.object = Some(chunked);
+            }
+        }
+        proposition
+    }
+
+    fn parse_inner(input: &str) -> ParsedProposition {
         let lower = input.to_lowercase();
         let trimmed = lower.trim();
 
@@ -137,6 +155,21 @@ impl PropositionParser {
         // Distinction: "в чем разница между X и Y?"
         if trimmed.contains("разница между") || trimmed.contains("различие между")
         {
+            // Composed pair first (ADR-0045 A2): NP chunks of the
+            // между-span, first two win. Legacy split as fallback
+            // where the chunker declines (<2 phrases).
+            let framed = crate::input_frame::frame_input(trimmed);
+            if let Some(pair) = crate::input_frame::comparison_pair(&framed) {
+                let subject = Self::clean_topic(&pair.left);
+                let object = Self::clean_topic(&pair.right);
+                return ParsedProposition {
+                    subject_resolution: Self::resolve_phrase(&subject),
+                    subject,
+                    object_resolution: Some(Self::resolve_phrase(&object)),
+                    object: Some(object),
+                    mode: PropositionMode::Connect,
+                };
+            }
             let mezi_prefix = "между ";
             let after = if let Some(idx) = trimmed.find(mezi_prefix) {
                 &trimmed[idx + mezi_prefix.len()..]
@@ -247,6 +280,21 @@ impl PropositionParser {
             }
         }
 
+        // Reflect: first-person journaling phrases — "я думал о X",
+        // "размышляю про X", "вспомнил о X". The preposition must govern a
+        // prepositional or accusative about-reading (checked against the
+        // morphology government map), and the topic is the first word
+        // after it; the pipeline normalizes it to a lemma.
+        if let Some(topic) = Self::extract_reflection_about(trimmed) {
+            return ParsedProposition {
+                subject_resolution: Self::resolve_phrase(&topic),
+                subject: topic,
+                object: None,
+                object_resolution: None,
+                mode: PropositionMode::Reflect,
+            };
+        }
+
         // Connect: "как X связан/связана с Y?", "связь между X и Y"
         if trimmed.contains("связан")
             || trimmed.contains("связана")
@@ -315,9 +363,7 @@ impl PropositionParser {
 
     fn clean_topic(s: &str) -> String {
         s.trim()
-            .trim_end_matches('?')
-            .trim_end_matches(',')
-            .trim_end_matches('!')
+            .trim_end_matches(['?', ',', '!', '.', ':', ';', '—'])
             .trim()
             .to_string()
     }
@@ -401,6 +447,57 @@ impl PropositionParser {
             .into_iter()
             .next_back()
             .unwrap_or_else(|| "неизвестный".to_string())
+    }
+
+    /// Extract the topic word from a first-person reflection phrase
+    /// ("я думал о свободе", "размышляю про долг"). The verb stem must be
+    /// a reflection/writing verb, the next word must be an about-preposition
+    /// whose government (per the morphology map) includes the prepositional
+    /// or accusative about-reading, and the word after it is the topic.
+    /// Anything else returns `None`.
+    fn extract_reflection_about(text: &str) -> Option<String> {
+        const REFLECTION_STEMS: &[&str] = &[
+            "дума",
+            "размышля",
+            "вспомина",
+            "мечта",
+            "задумал",
+            "написал",
+            "записал",
+            "прочитал",
+            "расскажи",
+        ];
+        const ABOUT_PREPOSITIONS: &[&str] = &["о", "об", "про", "насчёт"];
+
+        let words: Vec<&str> = text.split_whitespace().collect();
+        for index in 0..words.len().saturating_sub(2) {
+            let verb = words[index];
+            let preposition = words[index + 1];
+            if !REFLECTION_STEMS.iter().any(|stem| verb.starts_with(stem)) {
+                continue;
+            }
+            if !ABOUT_PREPOSITIONS.contains(&preposition) {
+                continue;
+            }
+            let Some(cases) = qxfx0_morphology::government::governing_cases(preposition) else {
+                continue;
+            };
+            let governs_about = cases.iter().any(|case| {
+                matches!(
+                    case,
+                    qxfx0_types::morphology::Case::Prepositional
+                        | qxfx0_types::morphology::Case::Accusative
+                )
+            });
+            if !governs_about {
+                continue;
+            }
+            let topic = Self::clean_topic(words[index + 2]);
+            if topic.chars().count() > 1 {
+                return Some(topic);
+            }
+        }
+        None
     }
 
     fn content_words(text: &str) -> Vec<String> {

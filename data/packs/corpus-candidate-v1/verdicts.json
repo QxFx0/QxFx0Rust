@@ -1,0 +1,482 @@
+{
+  "schema": "qxfx0:corpus-candidate-review:v1",
+  "reviewed_at": "2026-08-16",
+  "candidate_count": 39,
+  "counts": {
+    "ready_for_slot_typing": 39
+  },
+  "notes": [
+    "verdicts are recomputed from the seed graph, the noun lexicon and the quarantine rows on every run; edit ground truth, not this file",
+    "every ready_for_slot_typing candidate must be covered by typed_slots.tsv; the file may additionally cover non-candidate quarantined topics"
+  ],
+  "verdicts": [
+    {
+      "concept_id": "concept.аксиома",
+      "topic": "аксиома",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.алгоритм",
+      "topic": "алгоритм",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.беспристрастность",
+      "topic": "беспристрастность",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.благодарность",
+      "topic": "благодарность",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.верность",
+      "topic": "верность",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.воспроизводимость",
+      "topic": "воспроизводимость",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.выбор",
+      "topic": "выбор",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.граница",
+      "topic": "граница",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.данные",
+      "topic": "данные",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.длительность",
+      "topic": "длительность",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.договор",
+      "topic": "договор",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.доказательство",
+      "topic": "доказательство",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.долженствование",
+      "topic": "долженствование",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.дух",
+      "topic": "дух",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.душа",
+      "topic": "душа",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.закон",
+      "topic": "закон",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.идентичность",
+      "topic": "идентичность",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.инстинкт",
+      "topic": "инстинкт",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.когерентность",
+      "topic": "когерентность",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.код",
+      "topic": "код",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.логика",
+      "topic": "логика",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.нация",
+      "topic": "нация",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.нейрон",
+      "topic": "нейрон",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.объективность",
+      "topic": "объективность",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.поэзия",
+      "topic": "поэзия",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.право",
+      "topic": "право",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.присутствие",
+      "topic": "присутствие",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.психика",
+      "topic": "психика",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.революция",
+      "topic": "революция",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.ремонт",
+      "topic": "ремонт",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.решимость",
+      "topic": "решимость",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.рынок",
+      "topic": "рынок",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.самоопределение",
+      "topic": "самоопределение",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.самооценка",
+      "topic": "самооценка",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.свидетельство",
+      "topic": "свидетельство",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.слушание",
+      "topic": "слушание",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.собственность",
+      "topic": "собственность",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.становление",
+      "topic": "становление",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    },
+    {
+      "concept_id": "concept.цифра",
+      "topic": "цифра",
+      "verdict": "ready_for_slot_typing",
+      "checks": {
+        "single_token": true,
+        "lemma_in_noun_lexicon": true,
+        "graph_atom_in_seed": true,
+        "source_row_present": true
+      },
+      "rationale": "graph atom, noun-lexicon lemma and source row all verify"
+    }
+  ]
+}

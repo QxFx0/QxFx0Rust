@@ -28,9 +28,30 @@ pub enum AtomCategory {
     CatConcept,
     CatProperty,
     CatObject,
+    /// Observed-but-unadmitted content (provisional lexicon): visible
+    /// to activation once promoted, never promotion-admissible while
+    /// provisional. See `ProvisionalAtom` and the ADR-0029 refinement.
+    CatProvisional,
 }
 
 /// An atom in the store.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AtomProvisionalMeta {
+    /// Sightings across turns.
+    pub occurrences: u32,
+    /// First and latest turn ordinals (span gates promotion).
+    pub first_turn: usize,
+    pub last_turn: usize,
+}
+
+/// Thresholds of the provisional lexicon (ADR-0045 C1): promote at
+/// three sightings spanning two turns; forget after fifty silent
+/// turns; never hold more than 256 candidates.
+pub const PROVISIONAL_PROMOTE_OCCURRENCES: u32 = 3;
+pub const PROVISIONAL_PROMOTE_MIN_SPAN: usize = 2;
+pub const PROVISIONAL_TTL_TURNS: usize = 50;
+pub const MAX_PROVISIONAL_ATOMS: usize = 256;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Atom {
     pub id: AtomId,
@@ -46,6 +67,12 @@ pub enum RelationSource {
     PromotedSubstrate,
     SubstrateExtractedRaw,
     LlmDiscovered,
+    /// Derived by graph inference (transitivity/symmetry) from live
+    /// edges. Enriches activation and paths; carries its derivation in
+    /// `rationale`. Never promotion-admissible on its own: inferred
+    /// content is generated text, and generated text must never
+    /// self-promote (ADR-0029).
+    Inferred,
 }
 
 /// Grammatical case for object inflection.
@@ -72,6 +99,13 @@ pub struct Relation {
     pub en_original: String,
     pub source: RelationSource,
     pub topic: String,
+    /// Inference confidence for derived edges (`None` = unscored legacy:
+    /// seed, curated and runtime edges predate scoring). Inferred edges
+    /// carry chain-decayed confidence (`INFERENCE_DECAY` per hop);
+    /// anything below `INFERENCE_CONFIDENCE_FLOOR` never merges.
+    /// Old rows load `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confidence: Option<f64>,
     pub rationale: Option<String>,
     pub counter: Option<String>,
     pub synthesis: Option<String>,
@@ -433,6 +467,7 @@ mod sense_vector_tests {
             topic: "свобода".into(),
             rationale: None,
             counter: None,
+            confidence: None,
             synthesis: None,
         });
         let v = SenseVector::unit(AtomId::new("свобода")).with_relations(&graph);
@@ -481,6 +516,7 @@ mod sense_vector_tests {
             topic: "a".into(),
             rationale: None,
             counter: None,
+            confidence: None,
             synthesis: None,
         });
         let to_b = graph.relations_to(&AtomId::new("b"));
@@ -546,6 +582,7 @@ mod sense_vector_tests {
             topic: "свобода".into(),
             rationale: None,
             counter: None,
+            confidence: None,
             synthesis: None,
         };
         let cv = ConjugateVector {
@@ -585,6 +622,7 @@ mod sense_vector_tests {
             topic: "x".into(),
             rationale: None,
             counter: None,
+            confidence: None,
             synthesis: None,
         });
         let from_a = graph.relations_from(&AtomId::new("a"));
@@ -605,6 +643,7 @@ mod sense_vector_tests {
             topic: "a".into(),
             rationale: None,
             counter: None,
+            confidence: None,
             synthesis: None,
         }
     }
@@ -665,6 +704,7 @@ mod sense_vector_tests {
             topic: "свобода".into(),
             rationale: Some("axiomatic".into()),
             counter: None,
+            confidence: None,
             synthesis: None,
         });
 

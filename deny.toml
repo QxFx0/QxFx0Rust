@@ -1,0 +1,69 @@
+# cargo-deny policy for QxFx0Rust.
+# Enforced in CI (`ci.yml` release-gate) via `cargo deny check`.
+# Rationale: the retired `bincode` (RUSTSEC-2025-0141, unmaintained) slipped
+# through `cargo audit --deny unsound` because that lint only covers
+# `unsound` informational advisories. `unmaintained = "deny"` below closes
+# that exact hole.
+
+[graph]
+targets = ["x86_64-unknown-linux-gnu"]
+all-features = false
+no-default-features = false
+
+[output]
+feature-depth = 1
+
+[advisories]
+yanked = "deny"
+unmaintained = "all"
+ignore = []
+
+[licenses]
+# Allow-list mirrors the licenses actually present in Cargo.lock
+# (`cargo deny list` to re-audit). Unlisted licenses fail the check by
+# design: adding a dependency with a new license requires an explicit
+# allow-list entry in this file.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "Unicode-3.0",
+    # `foldhash` (via rusqlite -> hashlink -> hashbrown) is Zlib.
+    "Zlib",
+]
+confidence-threshold = 0.8
+exceptions = []
+
+[licenses.private]
+ignore = true
+
+[bans]
+# deny: duplicate crate versions fail the gate. The six entries below are the
+# only tolerated duplicates: `ed25519-dalek 3` / `curve25519-dalek 5` moved the
+# RustCrypto stack to digest 0.11, while our direct hashing still uses sha2
+# 0.10 (digest 0.11 removed the `LowerHex` impl we rely on for fingerprints).
+# The proc-macro `syn` split is build-time only. Re-audit this list whenever
+# the crypto stack is migrated; do not add skips without a matching rationale.
+multiple-versions = "deny"
+wildcards = "deny"
+highlight = "all"
+workspace-default-features = "allow"
+external-default-features = "allow"
+allow = []
+allow-workspace = true
+deny = []
+skip = [
+    { name = "block-buffer", version = "=0.10.4" },
+    { name = "cpufeatures", version = "=0.2.17" },
+    { name = "crypto-common", version = "=0.1.7" },
+    { name = "digest", version = "=0.10.7" },
+    { name = "sha2", version = "=0.10.9" },
+    { name = "syn", version = "=2.0.118" },
+]
+skip-tree = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

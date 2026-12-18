@@ -1,58 +1,67 @@
 [
   {
-    "predicate_ref": "freedom_choice",
+    "predicate_ref": "aksioma_prinimaetsya",
     "record": {
-      "id": "fact.freedom_choice",
-      "subject": "concept.свобода",
-      "relation": "RelPresupposes",
-      "object": "concept.vozmozhnost_vybora",
+      "id": "fact.aksioma_prinimaetsya",
+      "subject": "concept.аксиома",
+      "relation": "RelDiffersFrom",
+      "object": "concept.доказательство",
       "kind": "interpretive_claim",
       "conditions": [],
-      "confidence_basis_points": 9500,
+      "confidence_basis_points": 9000,
       "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:freedom_choice",
+      "source_ref": "predicate:aksioma_prinimaetsya",
       "valid_from": null,
       "valid_to": null,
       "status": "curated"
     }
   },
   {
-    "predicate_ref": "freedom_choice.counterpoint",
+    "predicate_ref": "aksioma_prinimaetsya.counterpoint",
     "record": {
-      "id": "fact.freedom_choice.counterpoint",
-      "subject": "concept.свобода",
-      "relation": "RelContrastsWith",
-      "object": "concept.vozmozhnost_vybora",
+      "id": "fact.aksioma_prinimaetsya.counterpoint",
+      "subject": "concept.аксиома",
+      "relation": "RelDiffersFrom",
+      "object": "concept.доказательство",
       "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.freedom_choice"
-        }
-      ],
+      "conditions": [],
       "confidence_basis_points": 9000,
       "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:freedom_choice.counterpoint",
+      "source_ref": "predicate:aksioma_prinimaetsya",
       "valid_from": null,
       "valid_to": null,
       "status": "curated"
     }
   },
   {
-    "predicate_ref": "freedom_choice.consequence",
+    "predicate_ref": "algoritm_opredelyaet",
     "record": {
-      "id": "fact.freedom_choice.consequence",
-      "subject": "concept.свобода",
-      "relation": "RelDependsOn",
-      "object": "concept.vozmozhnost_vybora",
+      "id": "fact.algoritm_opredelyaet",
+      "subject": "concept.алгоритм",
+      "relation": "RelSets",
+      "object": "concept.действие",
       "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "follows_from": "fact.freedom_choice"
-        }
-      ],
+      "conditions": [],
       "confidence_basis_points": 9000,
       "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:freedom_choice.consequence",
+      "source_ref": "predicate:algoritm_opredelyaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "algoritm_opredelyaet.counterpoint",
+    "record": {
+      "id": "fact.algoritm_opredelyaet.counterpoint",
+      "subject": "concept.алгоритм",
+      "relation": "RelSets",
+      "object": "concept.действие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:algoritm_opredelyaet",
       "valid_from": null,
       "valid_to": null,
       "status": "curated"
@@ -97,394 +106,6 @@
     }
   },
   {
-    "predicate_ref": "responsibility_accountability",
-    "record": {
-      "id": "fact.responsibility_accountability",
-      "subject": "concept.ответственность",
-      "relation": "RelIsA",
-      "object": "concept.otvechat_za_svoi_deystviya",
-      "kind": "definition",
-      "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:responsibility_accountability",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "responsibility_accountability.counterpoint",
-    "record": {
-      "id": "fact.responsibility_accountability.counterpoint",
-      "subject": "concept.ответственность",
-      "relation": "RelContrastsWith",
-      "object": "concept.otvechat_za_svoi_deystviya",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.responsibility_accountability"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:responsibility_accountability.counterpoint",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "truth_reality",
-    "record": {
-      "id": "fact.truth_reality",
-      "subject": "concept.истина",
-      "relation": "RelClaims",
-      "object": "concept.sootvetstvie_realnosti",
-      "kind": "interpretive_claim",
-      "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:truth_reality",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "truth_reality.counterpoint",
-    "record": {
-      "id": "fact.truth_reality.counterpoint",
-      "subject": "concept.истина",
-      "relation": "RelContrastsWith",
-      "object": "concept.sootvetstvie_realnosti",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.truth_reality"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:truth_reality.counterpoint",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "truth_reality.consequence",
-    "record": {
-      "id": "fact.truth_reality.consequence",
-      "subject": "concept.истина",
-      "relation": "RelDependsOn",
-      "object": "concept.sootvetstvie_realnosti",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "follows_from": "fact.truth_reality"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:truth_reality.consequence",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "opinion_position",
-    "record": {
-      "id": "fact.opinion_position",
-      "subject": "concept.мнение",
-      "relation": "RelExpresses",
-      "object": "concept.pozitsiyu_subekta",
-      "kind": "interpretive_claim",
-      "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:opinion_position",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "opinion_position.counterpoint",
-    "record": {
-      "id": "fact.opinion_position.counterpoint",
-      "subject": "concept.мнение",
-      "relation": "RelContrastsWith",
-      "object": "concept.pozitsiyu_subekta",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.opinion_position"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:opinion_position.counterpoint",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "opinion_position.consequence",
-    "record": {
-      "id": "fact.opinion_position.consequence",
-      "subject": "concept.мнение",
-      "relation": "RelDependsOn",
-      "object": "concept.pozitsiyu_subekta",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "follows_from": "fact.opinion_position"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:opinion_position.consequence",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "memory_information_process",
-    "record": {
-      "id": "fact.memory_information_process",
-      "subject": "concept.память",
-      "relation": "RelIsA",
-      "object": "concept.protsess_zapominaniya_hraneniya_i_vosproizvedeniya_informatsii",
-      "kind": "definition",
-      "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:memory_information_process",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "memory_information_process.counterpoint",
-    "record": {
-      "id": "fact.memory_information_process.counterpoint",
-      "subject": "concept.память",
-      "relation": "RelContrastsWith",
-      "object": "concept.protsess_zapominaniya_hraneniya_i_vosproizvedeniya_informatsii",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.memory_information_process"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:memory_information_process.counterpoint",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "recollection_new_frame",
-    "record": {
-      "id": "fact.recollection_new_frame",
-      "subject": "concept.воспоминание",
-      "relation": "RelReconstructs",
-      "object": "concept.perezhitoe_v_novoy_ramke",
-      "kind": "interpretive_claim",
-      "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:recollection_new_frame",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "recollection_new_frame.counterpoint",
-    "record": {
-      "id": "fact.recollection_new_frame.counterpoint",
-      "subject": "concept.воспоминание",
-      "relation": "RelContrastsWith",
-      "object": "concept.perezhitoe_v_novoy_ramke",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.recollection_new_frame"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:recollection_new_frame.counterpoint",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "recollection_new_frame.consequence",
-    "record": {
-      "id": "fact.recollection_new_frame.consequence",
-      "subject": "concept.воспоминание",
-      "relation": "RelDependsOn",
-      "object": "concept.perezhitoe_v_novoy_ramke",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "follows_from": "fact.recollection_new_frame"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:recollection_new_frame.consequence",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "consciousness_awareness",
-    "record": {
-      "id": "fact.consciousness_awareness",
-      "subject": "concept.сознание",
-      "relation": "RelIsA",
-      "object": "concept.sposobnost_osoznavat_okruzhayushchiy_mir_i_samogo_sebya",
-      "kind": "definition",
-      "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:consciousness_awareness",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "consciousness_awareness.counterpoint",
-    "record": {
-      "id": "fact.consciousness_awareness.counterpoint",
-      "subject": "concept.сознание",
-      "relation": "RelContrastsWith",
-      "object": "concept.sposobnost_osoznavat_okruzhayushchiy_mir_i_samogo_sebya",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.consciousness_awareness"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:consciousness_awareness.counterpoint",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "self_awareness_reflexivity",
-    "record": {
-      "id": "fact.self_awareness_reflexivity",
-      "subject": "concept.самосознание",
-      "relation": "RelExpresses",
-      "object": "concept.refleksivnost_subekta",
-      "kind": "interpretive_claim",
-      "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:self_awareness_reflexivity",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "self_awareness_reflexivity.counterpoint",
-    "record": {
-      "id": "fact.self_awareness_reflexivity.counterpoint",
-      "subject": "concept.самосознание",
-      "relation": "RelContrastsWith",
-      "object": "concept.refleksivnost_subekta",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.self_awareness_reflexivity"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:self_awareness_reflexivity.counterpoint",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "faith_acceptance",
-    "record": {
-      "id": "fact.faith_acceptance",
-      "subject": "concept.вера",
-      "relation": "RelRequires",
-      "object": "concept.prinyatiya_bez_dokazatelstva",
-      "kind": "normative_claim",
-      "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:faith_acceptance",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "faith_acceptance.counterpoint",
-    "record": {
-      "id": "fact.faith_acceptance.counterpoint",
-      "subject": "concept.вера",
-      "relation": "RelContrastsWith",
-      "object": "concept.prinyatiya_bez_dokazatelstva",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.faith_acceptance"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:faith_acceptance.counterpoint",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "faith_acceptance.consequence",
-    "record": {
-      "id": "fact.faith_acceptance.consequence",
-      "subject": "concept.вера",
-      "relation": "RelDependsOn",
-      "object": "concept.prinyatiya_bez_dokazatelstva",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "follows_from": "fact.faith_acceptance"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:faith_acceptance.consequence",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
     "predicate_ref": "beauty_experience",
     "record": {
       "id": "fact.beauty_experience",
@@ -517,335 +138,6 @@
       "confidence_basis_points": 9000,
       "source_pack": "philosophy-core-v1",
       "source_ref": "predicate:beauty_experience.counterpoint",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "duty_action_singular",
-    "record": {
-      "id": "fact.duty_action_singular",
-      "subject": "concept.долг",
-      "relation": "RelPrescribes",
-      "object": "concept.deystvie_nezavisimo",
-      "kind": "normative_claim",
-      "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:duty_action_singular",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "duty_action_singular.counterpoint",
-    "record": {
-      "id": "fact.duty_action_singular.counterpoint",
-      "subject": "concept.долг",
-      "relation": "RelContrastsWith",
-      "object": "concept.deystvie_nezavisimo",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.duty_action_singular"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:duty_action_singular.counterpoint",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "duty_action_singular.consequence",
-    "record": {
-      "id": "fact.duty_action_singular.consequence",
-      "subject": "concept.долг",
-      "relation": "RelDependsOn",
-      "object": "concept.deystvie_nezavisimo",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "follows_from": "fact.duty_action_singular"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:duty_action_singular.consequence",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "trust_experience",
-    "record": {
-      "id": "fact.trust_experience",
-      "subject": "concept.доверие",
-      "relation": "RelBuiltThrough",
-      "object": "concept.cherez_opyt",
-      "kind": "interpretive_claim",
-      "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:trust_experience",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "trust_experience.counterpoint",
-    "record": {
-      "id": "fact.trust_experience.counterpoint",
-      "subject": "concept.доверие",
-      "relation": "RelContrastsWith",
-      "object": "concept.cherez_opyt",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.trust_experience"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:trust_experience.counterpoint",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "trust_experience.consequence",
-    "record": {
-      "id": "fact.trust_experience.consequence",
-      "subject": "concept.доверие",
-      "relation": "RelDependsOn",
-      "object": "concept.cherez_opyt",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "follows_from": "fact.trust_experience"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:trust_experience.consequence",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "fear_action",
-    "record": {
-      "id": "fact.fear_action",
-      "subject": "concept.страх",
-      "relation": "RelCanBe",
-      "object": "concept.paralizovat_deystvie",
-      "kind": "interpretive_claim",
-      "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:fear_action",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "fear_action.counterpoint",
-    "record": {
-      "id": "fact.fear_action.counterpoint",
-      "subject": "concept.страх",
-      "relation": "RelContrastsWith",
-      "object": "concept.paralizovat_deystvie",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.fear_action"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:fear_action.counterpoint",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "hope_action",
-    "record": {
-      "id": "fact.hope_action",
-      "subject": "concept.надежда",
-      "relation": "RelSupports",
-      "object": "concept.deystvie_neopredelennost",
-      "kind": "interpretive_claim",
-      "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:hope_action",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "hope_action.counterpoint",
-    "record": {
-      "id": "fact.hope_action.counterpoint",
-      "subject": "concept.надежда",
-      "relation": "RelContrastsWith",
-      "object": "concept.deystvie_neopredelennost",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.hope_action"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:hope_action.counterpoint",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "justice_proportionality",
-    "record": {
-      "id": "fact.justice_proportionality",
-      "subject": "concept.справедливость",
-      "relation": "RelRequires",
-      "object": "concept.sorazmernosti",
-      "kind": "normative_claim",
-      "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:justice_proportionality",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "justice_proportionality.counterpoint",
-    "record": {
-      "id": "fact.justice_proportionality.counterpoint",
-      "subject": "concept.справедливость",
-      "relation": "RelContrastsWith",
-      "object": "concept.sorazmernosti",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.justice_proportionality"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:justice_proportionality.counterpoint",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "justice_proportionality.consequence",
-    "record": {
-      "id": "fact.justice_proportionality.consequence",
-      "subject": "concept.справедливость",
-      "relation": "RelDependsOn",
-      "object": "concept.sorazmernosti",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "follows_from": "fact.justice_proportionality"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:justice_proportionality.consequence",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "time_irreversible",
-    "record": {
-      "id": "fact.time_irreversible",
-      "subject": "concept.время",
-      "relation": "RelSets",
-      "object": "concept.proshloe_nedostupno",
-      "kind": "interpretive_claim",
-      "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:time_irreversible",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "time_irreversible.counterpoint",
-    "record": {
-      "id": "fact.time_irreversible.counterpoint",
-      "subject": "concept.время",
-      "relation": "RelContrastsWith",
-      "object": "concept.proshloe_nedostupno",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.time_irreversible"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:time_irreversible.counterpoint",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "reason_proof",
-    "record": {
-      "id": "fact.reason_proof",
-      "subject": "concept.разум",
-      "relation": "RelDiffersFrom",
-      "object": "concept.ot_intuitsii",
-      "kind": "interpretive_claim",
-      "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:reason_proof",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "reason_proof.counterpoint",
-    "record": {
-      "id": "fact.reason_proof.counterpoint",
-      "subject": "concept.разум",
-      "relation": "RelContrastsWith",
-      "object": "concept.ot_intuitsii",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.reason_proof"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:reason_proof.counterpoint",
       "valid_from": null,
       "valid_to": null,
       "status": "curated"
@@ -890,6 +182,1011 @@
     }
   },
   {
+    "predicate_ref": "bespristrastnost_trebuet",
+    "record": {
+      "id": "fact.bespristrastnost_trebuet",
+      "subject": "concept.беспристрастность",
+      "relation": "RelRequires",
+      "object": "concept.объективность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:bespristrastnost_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "bespristrastnost_trebuet.counterpoint",
+    "record": {
+      "id": "fact.bespristrastnost_trebuet.counterpoint",
+      "subject": "concept.беспристрастность",
+      "relation": "RelRequires",
+      "object": "concept.объективность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:bespristrastnost_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "blagodarnost_vyrazhaet",
+    "record": {
+      "id": "fact.blagodarnost_vyrazhaet",
+      "subject": "concept.благодарность",
+      "relation": "RelExpresses",
+      "object": "concept.добро",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:blagodarnost_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "blagodarnost_vyrazhaet.counterpoint",
+    "record": {
+      "id": "fact.blagodarnost_vyrazhaet.counterpoint",
+      "subject": "concept.благодарность",
+      "relation": "RelExpresses",
+      "object": "concept.добро",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:blagodarnost_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "chelovek_trebuet",
+    "record": {
+      "id": "fact.chelovek_trebuet",
+      "subject": "concept.человек",
+      "relation": "RelRequires",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:chelovek_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "chelovek_trebuet.counterpoint",
+    "record": {
+      "id": "fact.chelovek_trebuet.counterpoint",
+      "subject": "concept.человек",
+      "relation": "RelRequires",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:chelovek_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "consciousness_awareness",
+    "record": {
+      "id": "fact.consciousness_awareness",
+      "subject": "concept.сознание",
+      "relation": "RelIsA",
+      "object": "concept.sposobnost_osoznavat_okruzhayushchiy_mir_i_samogo_sebya",
+      "kind": "definition",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:consciousness_awareness",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "consciousness_awareness.counterpoint",
+    "record": {
+      "id": "fact.consciousness_awareness.counterpoint",
+      "subject": "concept.сознание",
+      "relation": "RelContrastsWith",
+      "object": "concept.sposobnost_osoznavat_okruzhayushchiy_mir_i_samogo_sebya",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.consciousness_awareness"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:consciousness_awareness.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "death_cessation",
+    "record": {
+      "id": "fact.death_cessation",
+      "subject": "concept.смерть",
+      "relation": "RelDenotes",
+      "object": "concept.prekrashchenie_sushchestvovaniya",
+      "kind": "definition",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:death_cessation",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "death_cessation.counterpoint",
+    "record": {
+      "id": "fact.death_cessation.counterpoint",
+      "subject": "concept.смерть",
+      "relation": "RelContrastsWith",
+      "object": "concept.prekrashchenie_sushchestvovaniya",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.death_cessation"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:death_cessation.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "demokratiya_trebuet",
+    "record": {
+      "id": "fact.demokratiya_trebuet",
+      "subject": "concept.демократия",
+      "relation": "RelRequires",
+      "object": "concept.равенство",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:demokratiya_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "demokratiya_trebuet.counterpoint",
+    "record": {
+      "id": "fact.demokratiya_trebuet.counterpoint",
+      "subject": "concept.демократия",
+      "relation": "RelRequires",
+      "object": "concept.равенство",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:demokratiya_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dengi_svyazan",
+    "record": {
+      "id": "fact.dengi_svyazan",
+      "subject": "concept.деньги",
+      "relation": "RelRelatedTo",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dengi_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dengi_svyazan.counterpoint",
+    "record": {
+      "id": "fact.dengi_svyazan.counterpoint",
+      "subject": "concept.деньги",
+      "relation": "RelRelatedTo",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dengi_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dialog_napravlena",
+    "record": {
+      "id": "fact.dialog_napravlena",
+      "subject": "concept.диалог",
+      "relation": "RelDirectedAt",
+      "object": "concept.понимание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dialog_napravlena",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dialog_napravlena.counterpoint",
+    "record": {
+      "id": "fact.dialog_napravlena.counterpoint",
+      "subject": "concept.диалог",
+      "relation": "RelDirectedAt",
+      "object": "concept.понимание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dialog_napravlena",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "distsiplina_podderzhivaet",
+    "record": {
+      "id": "fact.distsiplina_podderzhivaet",
+      "subject": "concept.дисциплина",
+      "relation": "RelSupports",
+      "object": "concept.цель",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:distsiplina_podderzhivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "distsiplina_podderzhivaet.counterpoint",
+    "record": {
+      "id": "fact.distsiplina_podderzhivaet.counterpoint",
+      "subject": "concept.дисциплина",
+      "relation": "RelSupports",
+      "object": "concept.цель",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:distsiplina_podderzhivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dlitelnost_vyrazhaet",
+    "record": {
+      "id": "fact.dlitelnost_vyrazhaet",
+      "subject": "concept.длительность",
+      "relation": "RelExpresses",
+      "object": "concept.время",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dlitelnost_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dlitelnost_vyrazhaet.counterpoint",
+    "record": {
+      "id": "fact.dlitelnost_vyrazhaet.counterpoint",
+      "subject": "concept.длительность",
+      "relation": "RelExpresses",
+      "object": "concept.время",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dlitelnost_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dobro_kontrastiruet",
+    "record": {
+      "id": "fact.dobro_kontrastiruet",
+      "subject": "concept.добро",
+      "relation": "RelContrastsWith",
+      "object": "concept.зло",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dobro_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dobro_kontrastiruet.counterpoint",
+    "record": {
+      "id": "fact.dobro_kontrastiruet.counterpoint",
+      "subject": "concept.добро",
+      "relation": "RelContrastsWith",
+      "object": "concept.зло",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dobro_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dogovor_predpolagaet",
+    "record": {
+      "id": "fact.dogovor_predpolagaet",
+      "subject": "concept.договор",
+      "relation": "RelPresupposes",
+      "object": "concept.доверие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dogovor_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dogovor_predpolagaet.counterpoint",
+    "record": {
+      "id": "fact.dogovor_predpolagaet.counterpoint",
+      "subject": "concept.договор",
+      "relation": "RelPresupposes",
+      "object": "concept.доверие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dogovor_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dokazatelstvo_podtverzhdaet",
+    "record": {
+      "id": "fact.dokazatelstvo_podtverzhdaet",
+      "subject": "concept.доказательство",
+      "relation": "RelSupports",
+      "object": "concept.истина",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dokazatelstvo_podtverzhdaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dokazatelstvo_podtverzhdaet.counterpoint",
+    "record": {
+      "id": "fact.dokazatelstvo_podtverzhdaet.counterpoint",
+      "subject": "concept.доказательство",
+      "relation": "RelSupports",
+      "object": "concept.истина",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dokazatelstvo_podtverzhdaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dolzhenstvovanie_vyrazhaet",
+    "record": {
+      "id": "fact.dolzhenstvovanie_vyrazhaet",
+      "subject": "concept.долженствование",
+      "relation": "RelExpresses",
+      "object": "concept.мораль",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dolzhenstvovanie_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dolzhenstvovanie_vyrazhaet.counterpoint",
+    "record": {
+      "id": "fact.dolzhenstvovanie_vyrazhaet.counterpoint",
+      "subject": "concept.долженствование",
+      "relation": "RelExpresses",
+      "object": "concept.мораль",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dolzhenstvovanie_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dom_svyazan",
+    "record": {
+      "id": "fact.dom_svyazan",
+      "subject": "concept.дом",
+      "relation": "RelRelatedTo",
+      "object": "concept.покой",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dom_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dom_svyazan.counterpoint",
+    "record": {
+      "id": "fact.dom_svyazan.counterpoint",
+      "subject": "concept.дом",
+      "relation": "RelRelatedTo",
+      "object": "concept.покой",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dom_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "druzhba_trebuet",
+    "record": {
+      "id": "fact.druzhba_trebuet",
+      "subject": "concept.дружба",
+      "relation": "RelRequires",
+      "object": "concept.доверие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:druzhba_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "druzhba_trebuet.counterpoint",
+    "record": {
+      "id": "fact.druzhba_trebuet.counterpoint",
+      "subject": "concept.дружба",
+      "relation": "RelRequires",
+      "object": "concept.доверие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:druzhba_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dukh_vyrazhaet",
+    "record": {
+      "id": "fact.dukh_vyrazhaet",
+      "subject": "concept.дух",
+      "relation": "RelExpresses",
+      "object": "concept.сущность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dukh_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "dukh_vyrazhaet.counterpoint",
+    "record": {
+      "id": "fact.dukh_vyrazhaet.counterpoint",
+      "subject": "concept.дух",
+      "relation": "RelExpresses",
+      "object": "concept.сущность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dukh_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "duty_action_singular",
+    "record": {
+      "id": "fact.duty_action_singular",
+      "subject": "concept.долг",
+      "relation": "RelPrescribes",
+      "object": "concept.deystvie_nezavisimo",
+      "kind": "normative_claim",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:duty_action_singular",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "duty_action_singular.consequence",
+    "record": {
+      "id": "fact.duty_action_singular.consequence",
+      "subject": "concept.долг",
+      "relation": "RelDependsOn",
+      "object": "concept.deystvie_nezavisimo",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "follows_from": "fact.duty_action_singular"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:duty_action_singular.consequence",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "duty_action_singular.counterpoint",
+    "record": {
+      "id": "fact.duty_action_singular.counterpoint",
+      "subject": "concept.долг",
+      "relation": "RelContrastsWith",
+      "object": "concept.deystvie_nezavisimo",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.duty_action_singular"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:duty_action_singular.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "etika_trebuet",
+    "record": {
+      "id": "fact.etika_trebuet",
+      "subject": "concept.этика",
+      "relation": "RelRequires",
+      "object": "concept.разум",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:etika_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "etika_trebuet.counterpoint",
+    "record": {
+      "id": "fact.etika_trebuet.counterpoint",
+      "subject": "concept.этика",
+      "relation": "RelRequires",
+      "object": "concept.разум",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:etika_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "faith_acceptance",
+    "record": {
+      "id": "fact.faith_acceptance",
+      "subject": "concept.вера",
+      "relation": "RelRequires",
+      "object": "concept.prinyatiya_bez_dokazatelstva",
+      "kind": "normative_claim",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:faith_acceptance",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "faith_acceptance.consequence",
+    "record": {
+      "id": "fact.faith_acceptance.consequence",
+      "subject": "concept.вера",
+      "relation": "RelDependsOn",
+      "object": "concept.prinyatiya_bez_dokazatelstva",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "follows_from": "fact.faith_acceptance"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:faith_acceptance.consequence",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "faith_acceptance.counterpoint",
+    "record": {
+      "id": "fact.faith_acceptance.counterpoint",
+      "subject": "concept.вера",
+      "relation": "RelContrastsWith",
+      "object": "concept.prinyatiya_bez_dokazatelstva",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.faith_acceptance"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:faith_acceptance.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "fear_action",
+    "record": {
+      "id": "fact.fear_action",
+      "subject": "concept.страх",
+      "relation": "RelCanBe",
+      "object": "concept.paralizovat_deystvie",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:fear_action",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "fear_action.counterpoint",
+    "record": {
+      "id": "fact.fear_action.counterpoint",
+      "subject": "concept.страх",
+      "relation": "RelContrastsWith",
+      "object": "concept.paralizovat_deystvie",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.fear_action"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:fear_action.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "freedom_choice",
+    "record": {
+      "id": "fact.freedom_choice",
+      "subject": "concept.свобода",
+      "relation": "RelPresupposes",
+      "object": "concept.vozmozhnost_vybora",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:freedom_choice",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "freedom_choice.consequence",
+    "record": {
+      "id": "fact.freedom_choice.consequence",
+      "subject": "concept.свобода",
+      "relation": "RelDependsOn",
+      "object": "concept.vozmozhnost_vybora",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "follows_from": "fact.freedom_choice"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:freedom_choice.consequence",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "freedom_choice.counterpoint",
+    "record": {
+      "id": "fact.freedom_choice.counterpoint",
+      "subject": "concept.свобода",
+      "relation": "RelContrastsWith",
+      "object": "concept.vozmozhnost_vybora",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.freedom_choice"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:freedom_choice.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "garmoniya_svyazan",
+    "record": {
+      "id": "fact.garmoniya_svyazan",
+      "subject": "concept.гармония",
+      "relation": "RelRelatedTo",
+      "object": "concept.красота",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:garmoniya_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "garmoniya_svyazan.counterpoint",
+    "record": {
+      "id": "fact.garmoniya_svyazan.counterpoint",
+      "subject": "concept.гармония",
+      "relation": "RelRelatedTo",
+      "object": "concept.красота",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:garmoniya_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "gnev_kontrastiruet",
+    "record": {
+      "id": "fact.gnev_kontrastiruet",
+      "subject": "concept.гнев",
+      "relation": "RelContrastsWith",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:gnev_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "gnev_kontrastiruet.counterpoint",
+    "record": {
+      "id": "fact.gnev_kontrastiruet.counterpoint",
+      "subject": "concept.гнев",
+      "relation": "RelContrastsWith",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:gnev_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "gosudarstvo_ustanavlivaet",
+    "record": {
+      "id": "fact.gosudarstvo_ustanavlivaet",
+      "subject": "concept.государство",
+      "relation": "RelSets",
+      "object": "concept.порядок",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:gosudarstvo_ustanavlivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "gosudarstvo_ustanavlivaet.counterpoint",
+    "record": {
+      "id": "fact.gosudarstvo_ustanavlivaet.counterpoint",
+      "subject": "concept.государство",
+      "relation": "RelSets",
+      "object": "concept.порядок",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:gosudarstvo_ustanavlivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "granitsa_otlichaetsya",
+    "record": {
+      "id": "fact.granitsa_otlichaetsya",
+      "subject": "concept.граница",
+      "relation": "RelDiffersFrom",
+      "object": "concept.хаос",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:granitsa_otlichaetsya",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "granitsa_otlichaetsya.counterpoint",
+    "record": {
+      "id": "fact.granitsa_otlichaetsya.counterpoint",
+      "subject": "concept.граница",
+      "relation": "RelDiffersFrom",
+      "object": "concept.хаос",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:granitsa_otlichaetsya",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "grust_svyazan",
+    "record": {
+      "id": "fact.grust_svyazan",
+      "subject": "concept.грусть",
+      "relation": "RelRelatedTo",
+      "object": "concept.смысл",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:grust_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "grust_svyazan.counterpoint",
+    "record": {
+      "id": "fact.grust_svyazan.counterpoint",
+      "subject": "concept.грусть",
+      "relation": "RelRelatedTo",
+      "object": "concept.смысл",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:grust_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
     "predicate_ref": "history_viewpoint",
     "record": {
       "id": "fact.history_viewpoint",
@@ -922,6 +1219,515 @@
       "confidence_basis_points": 9000,
       "source_pack": "philosophy-core-v1",
       "source_ref": "predicate:history_viewpoint.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "hope_action",
+    "record": {
+      "id": "fact.hope_action",
+      "subject": "concept.надежда",
+      "relation": "RelSupports",
+      "object": "concept.deystvie_neopredelennost",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:hope_action",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "hope_action.counterpoint",
+    "record": {
+      "id": "fact.hope_action.counterpoint",
+      "subject": "concept.надежда",
+      "relation": "RelContrastsWith",
+      "object": "concept.deystvie_neopredelennost",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.hope_action"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:hope_action.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "identichnost_predpolagaet",
+    "record": {
+      "id": "fact.identichnost_predpolagaet",
+      "subject": "concept.идентичность",
+      "relation": "RelPresupposes",
+      "object": "concept.время",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:identichnost_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "identichnost_predpolagaet.counterpoint",
+    "record": {
+      "id": "fact.identichnost_predpolagaet.counterpoint",
+      "subject": "concept.идентичность",
+      "relation": "RelPresupposes",
+      "object": "concept.время",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:identichnost_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "igra_trebuet",
+    "record": {
+      "id": "fact.igra_trebuet",
+      "subject": "concept.игра",
+      "relation": "RelRequires",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:igra_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "igra_trebuet.counterpoint",
+    "record": {
+      "id": "fact.igra_trebuet.counterpoint",
+      "subject": "concept.игра",
+      "relation": "RelRequires",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:igra_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "informatsiya_trebuet",
+    "record": {
+      "id": "fact.informatsiya_trebuet",
+      "subject": "concept.информация",
+      "relation": "RelRequires",
+      "object": "concept.внимание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:informatsiya_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "informatsiya_trebuet.counterpoint",
+    "record": {
+      "id": "fact.informatsiya_trebuet.counterpoint",
+      "subject": "concept.информация",
+      "relation": "RelRequires",
+      "object": "concept.внимание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:informatsiya_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "instinkt_napravlyaet",
+    "record": {
+      "id": "fact.instinkt_napravlyaet",
+      "subject": "concept.инстинкт",
+      "relation": "RelOrientsToward",
+      "object": "concept.действие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:instinkt_napravlyaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "instinkt_napravlyaet.counterpoint",
+    "record": {
+      "id": "fact.instinkt_napravlyaet.counterpoint",
+      "subject": "concept.инстинкт",
+      "relation": "RelOrientsToward",
+      "object": "concept.действие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:instinkt_napravlyaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "interpretatsiya_svyazan",
+    "record": {
+      "id": "fact.interpretatsiya_svyazan",
+      "subject": "concept.интерпретация",
+      "relation": "RelRelatedTo",
+      "object": "concept.истина",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:interpretatsiya_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "interpretatsiya_svyazan.counterpoint",
+    "record": {
+      "id": "fact.interpretatsiya_svyazan.counterpoint",
+      "subject": "concept.интерпретация",
+      "relation": "RelRelatedTo",
+      "object": "concept.истина",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:interpretatsiya_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "intuitsiya_kontrastiruet",
+    "record": {
+      "id": "fact.intuitsiya_kontrastiruet",
+      "subject": "concept.интуиция",
+      "relation": "RelContrastsWith",
+      "object": "concept.разум",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:intuitsiya_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "intuitsiya_kontrastiruet.counterpoint",
+    "record": {
+      "id": "fact.intuitsiya_kontrastiruet.counterpoint",
+      "subject": "concept.интуиция",
+      "relation": "RelContrastsWith",
+      "object": "concept.разум",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:intuitsiya_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "iskusstvo_vyrazhaet",
+    "record": {
+      "id": "fact.iskusstvo_vyrazhaet",
+      "subject": "concept.искусство",
+      "relation": "RelExpresses",
+      "object": "concept.красота",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:iskusstvo_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "iskusstvo_vyrazhaet.counterpoint",
+    "record": {
+      "id": "fact.iskusstvo_vyrazhaet.counterpoint",
+      "subject": "concept.искусство",
+      "relation": "RelExpresses",
+      "object": "concept.красота",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:iskusstvo_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "justice_proportionality",
+    "record": {
+      "id": "fact.justice_proportionality",
+      "subject": "concept.справедливость",
+      "relation": "RelRequires",
+      "object": "concept.sorazmernosti",
+      "kind": "normative_claim",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:justice_proportionality",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "justice_proportionality.consequence",
+    "record": {
+      "id": "fact.justice_proportionality.consequence",
+      "subject": "concept.справедливость",
+      "relation": "RelDependsOn",
+      "object": "concept.sorazmernosti",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "follows_from": "fact.justice_proportionality"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:justice_proportionality.consequence",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "justice_proportionality.counterpoint",
+    "record": {
+      "id": "fact.justice_proportionality.counterpoint",
+      "subject": "concept.справедливость",
+      "relation": "RelContrastsWith",
+      "object": "concept.sorazmernosti",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.justice_proportionality"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:justice_proportionality.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "kogerentnost_podderzhivaet",
+    "record": {
+      "id": "fact.kogerentnost_podderzhivaet",
+      "subject": "concept.когерентность",
+      "relation": "RelSupports",
+      "object": "concept.система",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:kogerentnost_podderzhivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "kogerentnost_podderzhivaet.counterpoint",
+    "record": {
+      "id": "fact.kogerentnost_podderzhivaet.counterpoint",
+      "subject": "concept.когерентность",
+      "relation": "RelSupports",
+      "object": "concept.система",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:kogerentnost_podderzhivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "kommunikatsiya_napravlena",
+    "record": {
+      "id": "fact.kommunikatsiya_napravlena",
+      "subject": "concept.коммуникация",
+      "relation": "RelDirectedAt",
+      "object": "concept.понимание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:kommunikatsiya_napravlena",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "kommunikatsiya_napravlena.counterpoint",
+    "record": {
+      "id": "fact.kommunikatsiya_napravlena.counterpoint",
+      "subject": "concept.коммуникация",
+      "relation": "RelDirectedAt",
+      "object": "concept.понимание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:kommunikatsiya_napravlena",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "konflikt_kontrastiruet",
+    "record": {
+      "id": "fact.konflikt_kontrastiruet",
+      "subject": "concept.конфликт",
+      "relation": "RelContrastsWith",
+      "object": "concept.понимание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:konflikt_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "konflikt_kontrastiruet.counterpoint",
+    "record": {
+      "id": "fact.konflikt_kontrastiruet.counterpoint",
+      "subject": "concept.конфликт",
+      "relation": "RelContrastsWith",
+      "object": "concept.понимание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:konflikt_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "kultura_trebuet",
+    "record": {
+      "id": "fact.kultura_trebuet",
+      "subject": "concept.культура",
+      "relation": "RelRequires",
+      "object": "concept.язык",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:kultura_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "kultura_trebuet.counterpoint",
+    "record": {
+      "id": "fact.kultura_trebuet.counterpoint",
+      "subject": "concept.культура",
+      "relation": "RelRequires",
+      "object": "concept.язык",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:kultura_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "labor_resources",
+    "record": {
+      "id": "fact.labor_resources",
+      "subject": "concept.труд",
+      "relation": "RelRelatedTo",
+      "object": "concept.s_potrebnostyu",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:labor_resources",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "labor_resources.counterpoint",
+    "record": {
+      "id": "fact.labor_resources.counterpoint",
+      "subject": "concept.труд",
+      "relation": "RelContrastsWith",
+      "object": "concept.s_potrebnostyu",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.labor_resources"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:labor_resources.counterpoint",
       "valid_from": null,
       "valid_to": null,
       "status": "curated"
@@ -966,97 +1772,34 @@
     }
   },
   {
-    "predicate_ref": "will_goal",
+    "predicate_ref": "lichnost_trebuet",
     "record": {
-      "id": "fact.will_goal",
-      "subject": "concept.воля",
-      "relation": "RelDirectedAt",
-      "object": "concept.deystvie_k_tseli",
+      "id": "fact.lichnost_trebuet",
+      "subject": "concept.личность",
+      "relation": "RelRequires",
+      "object": "concept.сознание",
       "kind": "interpretive_claim",
       "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:will_goal",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "will_goal.counterpoint",
-    "record": {
-      "id": "fact.will_goal.counterpoint",
-      "subject": "concept.воля",
-      "relation": "RelContrastsWith",
-      "object": "concept.deystvie_k_tseli",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.will_goal"
-        }
-      ],
       "confidence_basis_points": 9000,
       "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:will_goal.counterpoint",
+      "source_ref": "predicate:lichnost_trebuet",
       "valid_from": null,
       "valid_to": null,
       "status": "curated"
     }
   },
   {
-    "predicate_ref": "will_goal.consequence",
+    "predicate_ref": "lichnost_trebuet.counterpoint",
     "record": {
-      "id": "fact.will_goal.consequence",
-      "subject": "concept.воля",
-      "relation": "RelDependsOn",
-      "object": "concept.deystvie_k_tseli",
+      "id": "fact.lichnost_trebuet.counterpoint",
+      "subject": "concept.личность",
+      "relation": "RelRequires",
+      "object": "concept.сознание",
       "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "follows_from": "fact.will_goal"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:will_goal.consequence",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "death_cessation",
-    "record": {
-      "id": "fact.death_cessation",
-      "subject": "concept.смерть",
-      "relation": "RelDenotes",
-      "object": "concept.prekrashchenie_sushchestvovaniya",
-      "kind": "definition",
       "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:death_cessation",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "death_cessation.counterpoint",
-    "record": {
-      "id": "fact.death_cessation.counterpoint",
-      "subject": "concept.смерть",
-      "relation": "RelContrastsWith",
-      "object": "concept.prekrashchenie_sushchestvovaniya",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.death_cessation"
-        }
-      ],
       "confidence_basis_points": 9000,
       "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:death_cessation.counterpoint",
+      "source_ref": "predicate:lichnost_trebuet",
       "valid_from": null,
       "valid_to": null,
       "status": "curated"
@@ -1139,76 +1882,675 @@
     }
   },
   {
-    "predicate_ref": "labor_resources",
+    "predicate_ref": "memory_information_process",
     "record": {
-      "id": "fact.labor_resources",
-      "subject": "concept.труд",
-      "relation": "RelRelatedTo",
-      "object": "concept.s_potrebnostyu",
-      "kind": "interpretive_claim",
-      "conditions": [],
-      "confidence_basis_points": 9500,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:labor_resources",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "labor_resources.counterpoint",
-    "record": {
-      "id": "fact.labor_resources.counterpoint",
-      "subject": "concept.труд",
-      "relation": "RelContrastsWith",
-      "object": "concept.s_potrebnostyu",
-      "kind": "interpretive_claim",
-      "conditions": [
-        {
-          "counters": "fact.labor_resources"
-        }
-      ],
-      "confidence_basis_points": 9000,
-      "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:labor_resources.counterpoint",
-      "valid_from": null,
-      "valid_to": null,
-      "status": "curated"
-    }
-  },
-  {
-    "predicate_ref": "rest_absence",
-    "record": {
-      "id": "fact.rest_absence",
-      "subject": "concept.покой",
-      "relation": "RelDenotes",
-      "object": "concept.otsutstvie_dvizheniya",
+      "id": "fact.memory_information_process",
+      "subject": "concept.память",
+      "relation": "RelIsA",
+      "object": "concept.protsess_zapominaniya_hraneniya_i_vosproizvedeniya_informatsii",
       "kind": "definition",
       "conditions": [],
       "confidence_basis_points": 9500,
       "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:rest_absence",
+      "source_ref": "predicate:memory_information_process",
       "valid_from": null,
       "valid_to": null,
       "status": "curated"
     }
   },
   {
-    "predicate_ref": "rest_absence.counterpoint",
+    "predicate_ref": "memory_information_process.counterpoint",
     "record": {
-      "id": "fact.rest_absence.counterpoint",
-      "subject": "concept.покой",
+      "id": "fact.memory_information_process.counterpoint",
+      "subject": "concept.память",
       "relation": "RelContrastsWith",
-      "object": "concept.otsutstvie_dvizheniya",
+      "object": "concept.protsess_zapominaniya_hraneniya_i_vosproizvedeniya_informatsii",
       "kind": "interpretive_claim",
       "conditions": [
         {
-          "counters": "fact.rest_absence"
+          "counters": "fact.memory_information_process"
         }
       ],
       "confidence_basis_points": 9000,
       "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:rest_absence.counterpoint",
+      "source_ref": "predicate:memory_information_process.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "metod_podderzhivaet",
+    "record": {
+      "id": "fact.metod_podderzhivaet",
+      "subject": "concept.метод",
+      "relation": "RelSupports",
+      "object": "concept.цель",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:metod_podderzhivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "metod_podderzhivaet.counterpoint",
+    "record": {
+      "id": "fact.metod_podderzhivaet.counterpoint",
+      "subject": "concept.метод",
+      "relation": "RelSupports",
+      "object": "concept.цель",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:metod_podderzhivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "moral_napravlena",
+    "record": {
+      "id": "fact.moral_napravlena",
+      "subject": "concept.мораль",
+      "relation": "RelDirectedAt",
+      "object": "concept.добро",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:moral_napravlena",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "moral_napravlena.counterpoint",
+    "record": {
+      "id": "fact.moral_napravlena.counterpoint",
+      "subject": "concept.мораль",
+      "relation": "RelDirectedAt",
+      "object": "concept.добро",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:moral_napravlena",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "motivatsiya_trebuet",
+    "record": {
+      "id": "fact.motivatsiya_trebuet",
+      "subject": "concept.мотивация",
+      "relation": "RelRequires",
+      "object": "concept.смысл",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:motivatsiya_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "motivatsiya_trebuet.counterpoint",
+    "record": {
+      "id": "fact.motivatsiya_trebuet.counterpoint",
+      "subject": "concept.мотивация",
+      "relation": "RelRequires",
+      "object": "concept.смысл",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:motivatsiya_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "mudrost_predpolagaet",
+    "record": {
+      "id": "fact.mudrost_predpolagaet",
+      "subject": "concept.мудрость",
+      "relation": "RelPresupposes",
+      "object": "concept.знание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:mudrost_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "mudrost_predpolagaet.counterpoint",
+    "record": {
+      "id": "fact.mudrost_predpolagaet.counterpoint",
+      "subject": "concept.мудрость",
+      "relation": "RelPresupposes",
+      "object": "concept.знание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:mudrost_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "muzyka_vyrazhaet",
+    "record": {
+      "id": "fact.muzyka_vyrazhaet",
+      "subject": "concept.музыка",
+      "relation": "RelExpresses",
+      "object": "concept.эмоция",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:muzyka_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "muzyka_vyrazhaet.counterpoint",
+    "record": {
+      "id": "fact.muzyka_vyrazhaet.counterpoint",
+      "subject": "concept.музыка",
+      "relation": "RelExpresses",
+      "object": "concept.эмоция",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:muzyka_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "myshlenie_trebuet",
+    "record": {
+      "id": "fact.myshlenie_trebuet",
+      "subject": "concept.мышление",
+      "relation": "RelRequires",
+      "object": "concept.знание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:myshlenie_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "myshlenie_trebuet.counterpoint",
+    "record": {
+      "id": "fact.myshlenie_trebuet.counterpoint",
+      "subject": "concept.мышление",
+      "relation": "RelRequires",
+      "object": "concept.знание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:myshlenie_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "natsiya_vyrazhaet",
+    "record": {
+      "id": "fact.natsiya_vyrazhaet",
+      "subject": "concept.нация",
+      "relation": "RelExpresses",
+      "object": "concept.идентичность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:natsiya_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "natsiya_vyrazhaet.counterpoint",
+    "record": {
+      "id": "fact.natsiya_vyrazhaet.counterpoint",
+      "subject": "concept.нация",
+      "relation": "RelExpresses",
+      "object": "concept.идентичность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:natsiya_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "nauka_trebuet",
+    "record": {
+      "id": "fact.nauka_trebuet",
+      "subject": "concept.наука",
+      "relation": "RelRequires",
+      "object": "concept.доказательство",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:nauka_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "nauka_trebuet.counterpoint",
+    "record": {
+      "id": "fact.nauka_trebuet.counterpoint",
+      "subject": "concept.наука",
+      "relation": "RelRequires",
+      "object": "concept.доказательство",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:nauka_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "neobhodimost_kontrastiruet",
+    "record": {
+      "id": "fact.neobhodimost_kontrastiruet",
+      "subject": "concept.необходимость",
+      "relation": "RelContrastsWith",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:neobhodimost_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "neobhodimost_kontrastiruet.counterpoint",
+    "record": {
+      "id": "fact.neobhodimost_kontrastiruet.counterpoint",
+      "subject": "concept.необходимость",
+      "relation": "RelContrastsWith",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:neobhodimost_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "obektivnost_trebuet",
+    "record": {
+      "id": "fact.obektivnost_trebuet",
+      "subject": "concept.объективность",
+      "relation": "RelRequires",
+      "object": "concept.истина",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:obektivnost_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "obektivnost_trebuet.counterpoint",
+    "record": {
+      "id": "fact.obektivnost_trebuet.counterpoint",
+      "subject": "concept.объективность",
+      "relation": "RelRequires",
+      "object": "concept.истина",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:obektivnost_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "obmen_trebuet",
+    "record": {
+      "id": "fact.obmen_trebuet",
+      "subject": "concept.обмен",
+      "relation": "RelRequires",
+      "object": "concept.доверие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:obmen_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "obmen_trebuet.counterpoint",
+    "record": {
+      "id": "fact.obmen_trebuet.counterpoint",
+      "subject": "concept.обмен",
+      "relation": "RelRequires",
+      "object": "concept.доверие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:obmen_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "obrazovanie_napravlena",
+    "record": {
+      "id": "fact.obrazovanie_napravlena",
+      "subject": "concept.образование",
+      "relation": "RelDirectedAt",
+      "object": "concept.знание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:obrazovanie_napravlena",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "obrazovanie_napravlena.counterpoint",
+    "record": {
+      "id": "fact.obrazovanie_napravlena.counterpoint",
+      "subject": "concept.образование",
+      "relation": "RelDirectedAt",
+      "object": "concept.знание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:obrazovanie_napravlena",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "opinion_position",
+    "record": {
+      "id": "fact.opinion_position",
+      "subject": "concept.мнение",
+      "relation": "RelExpresses",
+      "object": "concept.pozitsiyu_subekta",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:opinion_position",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "opinion_position.consequence",
+    "record": {
+      "id": "fact.opinion_position.consequence",
+      "subject": "concept.мнение",
+      "relation": "RelDependsOn",
+      "object": "concept.pozitsiyu_subekta",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "follows_from": "fact.opinion_position"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:opinion_position.consequence",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "opinion_position.counterpoint",
+    "record": {
+      "id": "fact.opinion_position.counterpoint",
+      "subject": "concept.мнение",
+      "relation": "RelContrastsWith",
+      "object": "concept.pozitsiyu_subekta",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.opinion_position"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:opinion_position.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "otnosheniya_trebuet",
+    "record": {
+      "id": "fact.otnosheniya_trebuet",
+      "subject": "concept.отношения",
+      "relation": "RelRequires",
+      "object": "concept.доверие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:otnosheniya_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "otnosheniya_trebuet.counterpoint",
+    "record": {
+      "id": "fact.otnosheniya_trebuet.counterpoint",
+      "subject": "concept.отношения",
+      "relation": "RelRequires",
+      "object": "concept.доверие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:otnosheniya_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "poeziya_vyrazhaet",
+    "record": {
+      "id": "fact.poeziya_vyrazhaet",
+      "subject": "concept.поэзия",
+      "relation": "RelExpresses",
+      "object": "concept.красота",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:poeziya_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "poeziya_vyrazhaet.counterpoint",
+    "record": {
+      "id": "fact.poeziya_vyrazhaet.counterpoint",
+      "subject": "concept.поэзия",
+      "relation": "RelExpresses",
+      "object": "concept.красота",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:poeziya_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "pomnit_trebuet",
+    "record": {
+      "id": "fact.pomnit_trebuet",
+      "subject": "concept.помнить",
+      "relation": "RelRequires",
+      "object": "concept.сознание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:pomnit_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "pomnit_trebuet.counterpoint",
+    "record": {
+      "id": "fact.pomnit_trebuet.counterpoint",
+      "subject": "concept.помнить",
+      "relation": "RelRequires",
+      "object": "concept.сознание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:pomnit_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "ponimanie_predpolagaet",
+    "record": {
+      "id": "fact.ponimanie_predpolagaet",
+      "subject": "concept.понимание",
+      "relation": "RelPresupposes",
+      "object": "concept.знание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:ponimanie_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "ponimanie_predpolagaet.counterpoint",
+    "record": {
+      "id": "fact.ponimanie_predpolagaet.counterpoint",
+      "subject": "concept.понимание",
+      "relation": "RelPresupposes",
+      "object": "concept.знание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:ponimanie_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "postupok_predpolagaet",
+    "record": {
+      "id": "fact.postupok_predpolagaet",
+      "subject": "concept.поступок",
+      "relation": "RelPresupposes",
+      "object": "concept.ответственность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:postupok_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "postupok_predpolagaet.counterpoint",
+    "record": {
+      "id": "fact.postupok_predpolagaet.counterpoint",
+      "subject": "concept.поступок",
+      "relation": "RelPresupposes",
+      "object": "concept.ответственность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:postupok_predpolagaet",
       "valid_from": null,
       "valid_to": null,
       "status": "curated"
@@ -1253,38 +2595,1061 @@
     }
   },
   {
-    "predicate_ref": "truthfulness_facts",
+    "predicate_ref": "prava_predpolagaet",
     "record": {
-      "id": "fact.truthfulness_facts",
-      "subject": "concept.правда",
-      "relation": "RelClaims",
-      "object": "concept.na_sootvetstvie_faktam",
+      "id": "fact.prava_predpolagaet",
+      "subject": "concept.права",
+      "relation": "RelPresupposes",
+      "object": "concept.свобода",
       "kind": "interpretive_claim",
       "conditions": [],
-      "confidence_basis_points": 9500,
+      "confidence_basis_points": 9000,
       "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:truthfulness_facts",
+      "source_ref": "predicate:prava_predpolagaet",
       "valid_from": null,
       "valid_to": null,
       "status": "curated"
     }
   },
   {
-    "predicate_ref": "truthfulness_facts.counterpoint",
+    "predicate_ref": "prava_predpolagaet.counterpoint",
     "record": {
-      "id": "fact.truthfulness_facts.counterpoint",
-      "subject": "concept.правда",
+      "id": "fact.prava_predpolagaet.counterpoint",
+      "subject": "concept.права",
+      "relation": "RelPresupposes",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:prava_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "pravo_ustanavlivaet",
+    "record": {
+      "id": "fact.pravo_ustanavlivaet",
+      "subject": "concept.право",
+      "relation": "RelSets",
+      "object": "concept.граница",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:pravo_ustanavlivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "pravo_ustanavlivaet.counterpoint",
+    "record": {
+      "id": "fact.pravo_ustanavlivaet.counterpoint",
+      "subject": "concept.право",
+      "relation": "RelSets",
+      "object": "concept.граница",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:pravo_ustanavlivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "priroda_vklyuchaet",
+    "record": {
+      "id": "fact.priroda_vklyuchaet",
+      "subject": "concept.природа",
+      "relation": "RelIncludes",
+      "object": "concept.человек",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:priroda_vklyuchaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "priroda_vklyuchaet.counterpoint",
+    "record": {
+      "id": "fact.priroda_vklyuchaet.counterpoint",
+      "subject": "concept.природа",
+      "relation": "RelIncludes",
+      "object": "concept.человек",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:priroda_vklyuchaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "prisutstvie_vyrazhaet",
+    "record": {
+      "id": "fact.prisutstvie_vyrazhaet",
+      "subject": "concept.присутствие",
+      "relation": "RelExpresses",
+      "object": "concept.время",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:prisutstvie_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "prisutstvie_vyrazhaet.counterpoint",
+    "record": {
+      "id": "fact.prisutstvie_vyrazhaet.counterpoint",
+      "subject": "concept.присутствие",
+      "relation": "RelExpresses",
+      "object": "concept.время",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:prisutstvie_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "privyazannost_svyazan",
+    "record": {
+      "id": "fact.privyazannost_svyazan",
+      "subject": "concept.привязанность",
+      "relation": "RelRelatedTo",
+      "object": "concept.любовь",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:privyazannost_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "privyazannost_svyazan.counterpoint",
+    "record": {
+      "id": "fact.privyazannost_svyazan.counterpoint",
+      "subject": "concept.привязанность",
+      "relation": "RelRelatedTo",
+      "object": "concept.любовь",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:privyazannost_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "prizvanie_svyazan",
+    "record": {
+      "id": "fact.prizvanie_svyazan",
+      "subject": "concept.призвание",
+      "relation": "RelRelatedTo",
+      "object": "concept.смысл",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:prizvanie_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "prizvanie_svyazan.counterpoint",
+    "record": {
+      "id": "fact.prizvanie_svyazan.counterpoint",
+      "subject": "concept.призвание",
+      "relation": "RelRelatedTo",
+      "object": "concept.смысл",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:prizvanie_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "progress_trebuet",
+    "record": {
+      "id": "fact.progress_trebuet",
+      "subject": "concept.прогресс",
+      "relation": "RelRequires",
+      "object": "concept.время",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:progress_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "progress_trebuet.counterpoint",
+    "record": {
+      "id": "fact.progress_trebuet.counterpoint",
+      "subject": "concept.прогресс",
+      "relation": "RelRequires",
+      "object": "concept.время",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:progress_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "protsess_svyazan",
+    "record": {
+      "id": "fact.protsess_svyazan",
+      "subject": "concept.процесс",
+      "relation": "RelRelatedTo",
+      "object": "concept.результат",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:protsess_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "protsess_svyazan.counterpoint",
+    "record": {
+      "id": "fact.protsess_svyazan.counterpoint",
+      "subject": "concept.процесс",
+      "relation": "RelRelatedTo",
+      "object": "concept.результат",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:protsess_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "psikhika_vyrazhaet",
+    "record": {
+      "id": "fact.psikhika_vyrazhaet",
+      "subject": "concept.психика",
+      "relation": "RelExpresses",
+      "object": "concept.жизнь",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:psikhika_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "psikhika_vyrazhaet.counterpoint",
+    "record": {
+      "id": "fact.psikhika_vyrazhaet.counterpoint",
+      "subject": "concept.психика",
+      "relation": "RelExpresses",
+      "object": "concept.жизнь",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:psikhika_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "puteshestvie_trebuet",
+    "record": {
+      "id": "fact.puteshestvie_trebuet",
+      "subject": "concept.путешествие",
+      "relation": "RelRequires",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:puteshestvie_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "puteshestvie_trebuet.counterpoint",
+    "record": {
+      "id": "fact.puteshestvie_trebuet.counterpoint",
+      "subject": "concept.путешествие",
+      "relation": "RelRequires",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:puteshestvie_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "rabota_kontrastiruet",
+    "record": {
+      "id": "fact.rabota_kontrastiruet",
+      "subject": "concept.работа",
       "relation": "RelContrastsWith",
-      "object": "concept.na_sootvetstvie_faktam",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:rabota_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "rabota_kontrastiruet.counterpoint",
+    "record": {
+      "id": "fact.rabota_kontrastiruet.counterpoint",
+      "subject": "concept.работа",
+      "relation": "RelContrastsWith",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:rabota_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "radost_svyazan",
+    "record": {
+      "id": "fact.radost_svyazan",
+      "subject": "concept.радость",
+      "relation": "RelRelatedTo",
+      "object": "concept.смысл",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:radost_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "radost_svyazan.counterpoint",
+    "record": {
+      "id": "fact.radost_svyazan.counterpoint",
+      "subject": "concept.радость",
+      "relation": "RelRelatedTo",
+      "object": "concept.смысл",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:radost_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "ravenstvo_kontrastiruet",
+    "record": {
+      "id": "fact.ravenstvo_kontrastiruet",
+      "subject": "concept.равенство",
+      "relation": "RelContrastsWith",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:ravenstvo_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "ravenstvo_kontrastiruet.counterpoint",
+    "record": {
+      "id": "fact.ravenstvo_kontrastiruet.counterpoint",
+      "subject": "concept.равенство",
+      "relation": "RelContrastsWith",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:ravenstvo_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "razvitie_napravlena",
+    "record": {
+      "id": "fact.razvitie_napravlena",
+      "subject": "concept.развитие",
+      "relation": "RelDirectedAt",
+      "object": "concept.личность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:razvitie_napravlena",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "razvitie_napravlena.counterpoint",
+    "record": {
+      "id": "fact.razvitie_napravlena.counterpoint",
+      "subject": "concept.развитие",
+      "relation": "RelDirectedAt",
+      "object": "concept.личность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:razvitie_napravlena",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "reason_proof",
+    "record": {
+      "id": "fact.reason_proof",
+      "subject": "concept.разум",
+      "relation": "RelDiffersFrom",
+      "object": "concept.ot_intuitsii",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:reason_proof",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "reason_proof.counterpoint",
+    "record": {
+      "id": "fact.reason_proof.counterpoint",
+      "subject": "concept.разум",
+      "relation": "RelContrastsWith",
+      "object": "concept.ot_intuitsii",
       "kind": "interpretive_claim",
       "conditions": [
         {
-          "counters": "fact.truthfulness_facts"
+          "counters": "fact.reason_proof"
         }
       ],
       "confidence_basis_points": 9000,
       "source_pack": "philosophy-core-v1",
-      "source_ref": "predicate:truthfulness_facts.counterpoint",
+      "source_ref": "predicate:reason_proof.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "recollection_new_frame",
+    "record": {
+      "id": "fact.recollection_new_frame",
+      "subject": "concept.воспоминание",
+      "relation": "RelReconstructs",
+      "object": "concept.perezhitoe_v_novoy_ramke",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:recollection_new_frame",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "recollection_new_frame.consequence",
+    "record": {
+      "id": "fact.recollection_new_frame.consequence",
+      "subject": "concept.воспоминание",
+      "relation": "RelDependsOn",
+      "object": "concept.perezhitoe_v_novoy_ramke",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "follows_from": "fact.recollection_new_frame"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:recollection_new_frame.consequence",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "recollection_new_frame.counterpoint",
+    "record": {
+      "id": "fact.recollection_new_frame.counterpoint",
+      "subject": "concept.воспоминание",
+      "relation": "RelContrastsWith",
+      "object": "concept.perezhitoe_v_novoy_ramke",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.recollection_new_frame"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:recollection_new_frame.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "remont_vosstanavlivaet",
+    "record": {
+      "id": "fact.remont_vosstanavlivaet",
+      "subject": "concept.ремонт",
+      "relation": "RelReconstructs",
+      "object": "concept.система",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:remont_vosstanavlivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "remont_vosstanavlivaet.counterpoint",
+    "record": {
+      "id": "fact.remont_vosstanavlivaet.counterpoint",
+      "subject": "concept.ремонт",
+      "relation": "RelReconstructs",
+      "object": "concept.система",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:remont_vosstanavlivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "reshimost_preodolevaet",
+    "record": {
+      "id": "fact.reshimost_preodolevaet",
+      "subject": "concept.решимость",
+      "relation": "RelContrastsWith",
+      "object": "concept.сомнение",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:reshimost_preodolevaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "reshimost_preodolevaet.counterpoint",
+    "record": {
+      "id": "fact.reshimost_preodolevaet.counterpoint",
+      "subject": "concept.решимость",
+      "relation": "RelContrastsWith",
+      "object": "concept.сомнение",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:reshimost_preodolevaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "responsibility_accountability",
+    "record": {
+      "id": "fact.responsibility_accountability",
+      "subject": "concept.ответственность",
+      "relation": "RelIsA",
+      "object": "concept.otvechat_za_svoi_deystviya",
+      "kind": "definition",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:responsibility_accountability",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "responsibility_accountability.counterpoint",
+    "record": {
+      "id": "fact.responsibility_accountability.counterpoint",
+      "subject": "concept.ответственность",
+      "relation": "RelContrastsWith",
+      "object": "concept.otvechat_za_svoi_deystviya",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.responsibility_accountability"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:responsibility_accountability.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "rest_absence",
+    "record": {
+      "id": "fact.rest_absence",
+      "subject": "concept.покой",
+      "relation": "RelDenotes",
+      "object": "concept.otsutstvie_dvizheniya",
+      "kind": "definition",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:rest_absence",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "rest_absence.counterpoint",
+    "record": {
+      "id": "fact.rest_absence.counterpoint",
+      "subject": "concept.покой",
+      "relation": "RelContrastsWith",
+      "object": "concept.otsutstvie_dvizheniya",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.rest_absence"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:rest_absence.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "resurs_trebuet",
+    "record": {
+      "id": "fact.resurs_trebuet",
+      "subject": "concept.ресурс",
+      "relation": "RelRequires",
+      "object": "concept.выбор",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:resurs_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "resurs_trebuet.counterpoint",
+    "record": {
+      "id": "fact.resurs_trebuet.counterpoint",
+      "subject": "concept.ресурс",
+      "relation": "RelRequires",
+      "object": "concept.выбор",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:resurs_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "revnost_kontrastiruet",
+    "record": {
+      "id": "fact.revnost_kontrastiruet",
+      "subject": "concept.ревность",
+      "relation": "RelContrastsWith",
+      "object": "concept.доверие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:revnost_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "revnost_kontrastiruet.counterpoint",
+    "record": {
+      "id": "fact.revnost_kontrastiruet.counterpoint",
+      "subject": "concept.ревность",
+      "relation": "RelContrastsWith",
+      "object": "concept.доверие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:revnost_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "revolyutsiya_razrushaet",
+    "record": {
+      "id": "fact.revolyutsiya_razrushaet",
+      "subject": "concept.революция",
+      "relation": "RelDestroys",
+      "object": "concept.традиция",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:revolyutsiya_razrushaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "revolyutsiya_razrushaet.counterpoint",
+    "record": {
+      "id": "fact.revolyutsiya_razrushaet.counterpoint",
+      "subject": "concept.революция",
+      "relation": "RelDestroys",
+      "object": "concept.традиция",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:revolyutsiya_razrushaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "rezultat_trebuet",
+    "record": {
+      "id": "fact.rezultat_trebuet",
+      "subject": "concept.результат",
+      "relation": "RelRequires",
+      "object": "concept.труд",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:rezultat_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "rezultat_trebuet.counterpoint",
+    "record": {
+      "id": "fact.rezultat_trebuet.counterpoint",
+      "subject": "concept.результат",
+      "relation": "RelRequires",
+      "object": "concept.труд",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:rezultat_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "rynok_predpolagaet",
+    "record": {
+      "id": "fact.rynok_predpolagaet",
+      "subject": "concept.рынок",
+      "relation": "RelPresupposes",
+      "object": "concept.обмен",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:rynok_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "rynok_predpolagaet.counterpoint",
+    "record": {
+      "id": "fact.rynok_predpolagaet.counterpoint",
+      "subject": "concept.рынок",
+      "relation": "RelPresupposes",
+      "object": "concept.обмен",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:rynok_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "samoopredelenie_vyrazhaet",
+    "record": {
+      "id": "fact.samoopredelenie_vyrazhaet",
+      "subject": "concept.самоопределение",
+      "relation": "RelExpresses",
+      "object": "concept.идентичность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:samoopredelenie_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "samoopredelenie_vyrazhaet.counterpoint",
+    "record": {
+      "id": "fact.samoopredelenie_vyrazhaet.counterpoint",
+      "subject": "concept.самоопределение",
+      "relation": "RelExpresses",
+      "object": "concept.идентичность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:samoopredelenie_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "samootsenka_napravlena",
+    "record": {
+      "id": "fact.samootsenka_napravlena",
+      "subject": "concept.самооценка",
+      "relation": "RelDirectedAt",
+      "object": "concept.личность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:samootsenka_napravlena",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "samootsenka_napravlena.counterpoint",
+    "record": {
+      "id": "fact.samootsenka_napravlena.counterpoint",
+      "subject": "concept.самооценка",
+      "relation": "RelDirectedAt",
+      "object": "concept.личность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:samootsenka_napravlena",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "schaste_trebuet",
+    "record": {
+      "id": "fact.schaste_trebuet",
+      "subject": "concept.счастье",
+      "relation": "RelRequires",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:schaste_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "schaste_trebuet.counterpoint",
+    "record": {
+      "id": "fact.schaste_trebuet.counterpoint",
+      "subject": "concept.счастье",
+      "relation": "RelRequires",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:schaste_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "self_awareness_reflexivity",
+    "record": {
+      "id": "fact.self_awareness_reflexivity",
+      "subject": "concept.самосознание",
+      "relation": "RelExpresses",
+      "object": "concept.refleksivnost_subekta",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:self_awareness_reflexivity",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "self_awareness_reflexivity.counterpoint",
+    "record": {
+      "id": "fact.self_awareness_reflexivity.counterpoint",
+      "subject": "concept.самосознание",
+      "relation": "RelContrastsWith",
+      "object": "concept.refleksivnost_subekta",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.self_awareness_reflexivity"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:self_awareness_reflexivity.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "semya_trebuet",
+    "record": {
+      "id": "fact.semya_trebuet",
+      "subject": "concept.семья",
+      "relation": "RelRequires",
+      "object": "concept.любовь",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:semya_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "semya_trebuet.counterpoint",
+    "record": {
+      "id": "fact.semya_trebuet.counterpoint",
+      "subject": "concept.семья",
+      "relation": "RelRequires",
+      "object": "concept.любовь",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:semya_trebuet",
       "valid_from": null,
       "valid_to": null,
       "status": "curated"
@@ -1323,6 +3688,1415 @@
       "confidence_basis_points": 9000,
       "source_pack": "philosophy-core-v1",
       "source_ref": "predicate:silence_speech.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "sistema_trebuet",
+    "record": {
+      "id": "fact.sistema_trebuet",
+      "subject": "concept.система",
+      "relation": "RelRequires",
+      "object": "concept.порядок",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:sistema_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "sistema_trebuet.counterpoint",
+    "record": {
+      "id": "fact.sistema_trebuet.counterpoint",
+      "subject": "concept.система",
+      "relation": "RelRequires",
+      "object": "concept.порядок",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:sistema_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "skorost_svyazan",
+    "record": {
+      "id": "fact.skorost_svyazan",
+      "subject": "concept.скорость",
+      "relation": "RelRelatedTo",
+      "object": "concept.время",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:skorost_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "skorost_svyazan.counterpoint",
+    "record": {
+      "id": "fact.skorost_svyazan.counterpoint",
+      "subject": "concept.скорость",
+      "relation": "RelRelatedTo",
+      "object": "concept.время",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:skorost_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "slushanie_otkryvaet",
+    "record": {
+      "id": "fact.slushanie_otkryvaet",
+      "subject": "concept.слушание",
+      "relation": "RelDirectedAt",
+      "object": "concept.диалог",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:slushanie_otkryvaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "slushanie_otkryvaet.counterpoint",
+    "record": {
+      "id": "fact.slushanie_otkryvaet.counterpoint",
+      "subject": "concept.слушание",
+      "relation": "RelDirectedAt",
+      "object": "concept.диалог",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:slushanie_otkryvaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "smysl_orientiruet",
+    "record": {
+      "id": "fact.smysl_orientiruet",
+      "subject": "concept.смысл",
+      "relation": "RelDirectedAt",
+      "object": "concept.понимание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:smysl_orientiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "smysl_orientiruet.counterpoint",
+    "record": {
+      "id": "fact.smysl_orientiruet.counterpoint",
+      "subject": "concept.смысл",
+      "relation": "RelDirectedAt",
+      "object": "concept.понимание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:smysl_orientiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "sobstvennost_vyrazhaet",
+    "record": {
+      "id": "fact.sobstvennost_vyrazhaet",
+      "subject": "concept.собственность",
+      "relation": "RelExpresses",
+      "object": "concept.ценность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:sobstvennost_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "sobstvennost_vyrazhaet.counterpoint",
+    "record": {
+      "id": "fact.sobstvennost_vyrazhaet.counterpoint",
+      "subject": "concept.собственность",
+      "relation": "RelExpresses",
+      "object": "concept.ценность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:sobstvennost_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "somnenie_kontrastiruet",
+    "record": {
+      "id": "fact.somnenie_kontrastiruet",
+      "subject": "concept.сомнение",
+      "relation": "RelContrastsWith",
+      "object": "concept.истина",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:somnenie_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "somnenie_kontrastiruet.counterpoint",
+    "record": {
+      "id": "fact.somnenie_kontrastiruet.counterpoint",
+      "subject": "concept.сомнение",
+      "relation": "RelContrastsWith",
+      "object": "concept.истина",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:somnenie_kontrastiruet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "sovest_podderzhivaet",
+    "record": {
+      "id": "fact.sovest_podderzhivaet",
+      "subject": "concept.совесть",
+      "relation": "RelSupports",
+      "object": "concept.ответственность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:sovest_podderzhivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "sovest_podderzhivaet.counterpoint",
+    "record": {
+      "id": "fact.sovest_podderzhivaet.counterpoint",
+      "subject": "concept.совесть",
+      "relation": "RelSupports",
+      "object": "concept.ответственность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:sovest_podderzhivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "spokoistvie_svyazan",
+    "record": {
+      "id": "fact.spokoistvie_svyazan",
+      "subject": "concept.спокойствие",
+      "relation": "RelRelatedTo",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:spokoistvie_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "spokoistvie_svyazan.counterpoint",
+    "record": {
+      "id": "fact.spokoistvie_svyazan.counterpoint",
+      "subject": "concept.спокойствие",
+      "relation": "RelRelatedTo",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:spokoistvie_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "spor_svyazan",
+    "record": {
+      "id": "fact.spor_svyazan",
+      "subject": "concept.спор",
+      "relation": "RelRelatedTo",
+      "object": "concept.истина",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:spor_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "spor_svyazan.counterpoint",
+    "record": {
+      "id": "fact.spor_svyazan.counterpoint",
+      "subject": "concept.спор",
+      "relation": "RelRelatedTo",
+      "object": "concept.истина",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:spor_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "stanovlenie_svyazan",
+    "record": {
+      "id": "fact.stanovlenie_svyazan",
+      "subject": "concept.становление",
+      "relation": "RelRelatedTo",
+      "object": "concept.развитие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:stanovlenie_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "stanovlenie_svyazan.counterpoint",
+    "record": {
+      "id": "fact.stanovlenie_svyazan.counterpoint",
+      "subject": "concept.становление",
+      "relation": "RelRelatedTo",
+      "object": "concept.развитие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:stanovlenie_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "stradanie_svyazan",
+    "record": {
+      "id": "fact.stradanie_svyazan",
+      "subject": "concept.страдание",
+      "relation": "RelRelatedTo",
+      "object": "concept.смысл",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:stradanie_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "stradanie_svyazan.counterpoint",
+    "record": {
+      "id": "fact.stradanie_svyazan.counterpoint",
+      "subject": "concept.страдание",
+      "relation": "RelRelatedTo",
+      "object": "concept.смысл",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:stradanie_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "stress_razrushaet",
+    "record": {
+      "id": "fact.stress_razrushaet",
+      "subject": "concept.стресс",
+      "relation": "RelDestroys",
+      "object": "concept.здоровье",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:stress_razrushaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "stress_razrushaet.counterpoint",
+    "record": {
+      "id": "fact.stress_razrushaet.counterpoint",
+      "subject": "concept.стресс",
+      "relation": "RelDestroys",
+      "object": "concept.здоровье",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:stress_razrushaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "suschestvovanie_svyazan",
+    "record": {
+      "id": "fact.suschestvovanie_svyazan",
+      "subject": "concept.существование",
+      "relation": "RelRelatedTo",
+      "object": "concept.сознание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:suschestvovanie_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "suschestvovanie_svyazan.counterpoint",
+    "record": {
+      "id": "fact.suschestvovanie_svyazan.counterpoint",
+      "subject": "concept.существование",
+      "relation": "RelRelatedTo",
+      "object": "concept.сознание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:suschestvovanie_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "suschnost_opredelyaet",
+    "record": {
+      "id": "fact.suschnost_opredelyaet",
+      "subject": "concept.сущность",
+      "relation": "RelDenotes",
+      "object": "concept.бытие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:suschnost_opredelyaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "suschnost_opredelyaet.counterpoint",
+    "record": {
+      "id": "fact.suschnost_opredelyaet.counterpoint",
+      "subject": "concept.сущность",
+      "relation": "RelDenotes",
+      "object": "concept.бытие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:suschnost_opredelyaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "svidetelstvo_podtverzhdaet",
+    "record": {
+      "id": "fact.svidetelstvo_podtverzhdaet",
+      "subject": "concept.свидетельство",
+      "relation": "RelSupports",
+      "object": "concept.правда",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:svidetelstvo_podtverzhdaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "svidetelstvo_podtverzhdaet.counterpoint",
+    "record": {
+      "id": "fact.svidetelstvo_podtverzhdaet.counterpoint",
+      "subject": "concept.свидетельство",
+      "relation": "RelSupports",
+      "object": "concept.правда",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:svidetelstvo_podtverzhdaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "talant_svyazan",
+    "record": {
+      "id": "fact.talant_svyazan",
+      "subject": "concept.талант",
+      "relation": "RelRelatedTo",
+      "object": "concept.труд",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:talant_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "talant_svyazan.counterpoint",
+    "record": {
+      "id": "fact.talant_svyazan.counterpoint",
+      "subject": "concept.талант",
+      "relation": "RelRelatedTo",
+      "object": "concept.труд",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:talant_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "tekhnologiya_podderzhivaet",
+    "record": {
+      "id": "fact.tekhnologiya_podderzhivaet",
+      "subject": "concept.технология",
+      "relation": "RelSupports",
+      "object": "concept.прогресс",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:tekhnologiya_podderzhivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "tekhnologiya_podderzhivaet.counterpoint",
+    "record": {
+      "id": "fact.tekhnologiya_podderzhivaet.counterpoint",
+      "subject": "concept.технология",
+      "relation": "RelSupports",
+      "object": "concept.прогресс",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:tekhnologiya_podderzhivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "time_irreversible",
+    "record": {
+      "id": "fact.time_irreversible",
+      "subject": "concept.время",
+      "relation": "RelSets",
+      "object": "concept.proshloe_nedostupno",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:time_irreversible",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "time_irreversible.counterpoint",
+    "record": {
+      "id": "fact.time_irreversible.counterpoint",
+      "subject": "concept.время",
+      "relation": "RelContrastsWith",
+      "object": "concept.proshloe_nedostupno",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.time_irreversible"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:time_irreversible.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "trust_experience",
+    "record": {
+      "id": "fact.trust_experience",
+      "subject": "concept.доверие",
+      "relation": "RelBuiltThrough",
+      "object": "concept.cherez_opyt",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:trust_experience",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "trust_experience.consequence",
+    "record": {
+      "id": "fact.trust_experience.consequence",
+      "subject": "concept.доверие",
+      "relation": "RelDependsOn",
+      "object": "concept.cherez_opyt",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "follows_from": "fact.trust_experience"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:trust_experience.consequence",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "trust_experience.counterpoint",
+    "record": {
+      "id": "fact.trust_experience.counterpoint",
+      "subject": "concept.доверие",
+      "relation": "RelContrastsWith",
+      "object": "concept.cherez_opyt",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.trust_experience"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:trust_experience.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "truth_reality",
+    "record": {
+      "id": "fact.truth_reality",
+      "subject": "concept.истина",
+      "relation": "RelClaims",
+      "object": "concept.sootvetstvie_realnosti",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:truth_reality",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "truth_reality.consequence",
+    "record": {
+      "id": "fact.truth_reality.consequence",
+      "subject": "concept.истина",
+      "relation": "RelDependsOn",
+      "object": "concept.sootvetstvie_realnosti",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "follows_from": "fact.truth_reality"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:truth_reality.consequence",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "truth_reality.counterpoint",
+    "record": {
+      "id": "fact.truth_reality.counterpoint",
+      "subject": "concept.истина",
+      "relation": "RelContrastsWith",
+      "object": "concept.sootvetstvie_realnosti",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.truth_reality"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:truth_reality.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "truthfulness_facts",
+    "record": {
+      "id": "fact.truthfulness_facts",
+      "subject": "concept.правда",
+      "relation": "RelClaims",
+      "object": "concept.na_sootvetstvie_faktam",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:truthfulness_facts",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "truthfulness_facts.counterpoint",
+    "record": {
+      "id": "fact.truthfulness_facts.counterpoint",
+      "subject": "concept.правда",
+      "relation": "RelContrastsWith",
+      "object": "concept.na_sootvetstvie_faktam",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.truthfulness_facts"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:truthfulness_facts.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "tsennost_trebuet",
+    "record": {
+      "id": "fact.tsennost_trebuet",
+      "subject": "concept.ценность",
+      "relation": "RelRequires",
+      "object": "concept.обмен",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:tsennost_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "tsennost_trebuet.counterpoint",
+    "record": {
+      "id": "fact.tsennost_trebuet.counterpoint",
+      "subject": "concept.ценность",
+      "relation": "RelRequires",
+      "object": "concept.обмен",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:tsennost_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "tsifra_formalizuet",
+    "record": {
+      "id": "fact.tsifra_formalizuet",
+      "subject": "concept.цифра",
+      "relation": "RelSets",
+      "object": "concept.опыт",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:tsifra_formalizuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "tsifra_formalizuet.counterpoint",
+    "record": {
+      "id": "fact.tsifra_formalizuet.counterpoint",
+      "subject": "concept.цифра",
+      "relation": "RelSets",
+      "object": "concept.опыт",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:tsifra_formalizuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "tvorchestvo_predpolagaet",
+    "record": {
+      "id": "fact.tvorchestvo_predpolagaet",
+      "subject": "concept.творчество",
+      "relation": "RelPresupposes",
+      "object": "concept.воображение",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:tvorchestvo_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "tvorchestvo_predpolagaet.counterpoint",
+    "record": {
+      "id": "fact.tvorchestvo_predpolagaet.counterpoint",
+      "subject": "concept.творчество",
+      "relation": "RelPresupposes",
+      "object": "concept.воображение",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:tvorchestvo_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "uspeh_trebuet",
+    "record": {
+      "id": "fact.uspeh_trebuet",
+      "subject": "concept.успех",
+      "relation": "RelRequires",
+      "object": "concept.труд",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:uspeh_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "uspeh_trebuet.counterpoint",
+    "record": {
+      "id": "fact.uspeh_trebuet.counterpoint",
+      "subject": "concept.успех",
+      "relation": "RelRequires",
+      "object": "concept.труд",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:uspeh_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "uvazhenie_predpolagaet",
+    "record": {
+      "id": "fact.uvazhenie_predpolagaet",
+      "subject": "concept.уважение",
+      "relation": "RelPresupposes",
+      "object": "concept.личность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:uvazhenie_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "uvazhenie_predpolagaet.counterpoint",
+    "record": {
+      "id": "fact.uvazhenie_predpolagaet.counterpoint",
+      "subject": "concept.уважение",
+      "relation": "RelPresupposes",
+      "object": "concept.личность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:uvazhenie_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "vernost_predpolagaet",
+    "record": {
+      "id": "fact.vernost_predpolagaet",
+      "subject": "concept.верность",
+      "relation": "RelPresupposes",
+      "object": "concept.доверие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:vernost_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "vernost_predpolagaet.counterpoint",
+    "record": {
+      "id": "fact.vernost_predpolagaet.counterpoint",
+      "subject": "concept.верность",
+      "relation": "RelPresupposes",
+      "object": "concept.доверие",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:vernost_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "vnimanie_trebuet",
+    "record": {
+      "id": "fact.vnimanie_trebuet",
+      "subject": "concept.внимание",
+      "relation": "RelRequires",
+      "object": "concept.сознание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:vnimanie_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "vnimanie_trebuet.counterpoint",
+    "record": {
+      "id": "fact.vnimanie_trebuet.counterpoint",
+      "subject": "concept.внимание",
+      "relation": "RelRequires",
+      "object": "concept.сознание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:vnimanie_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "voobrazhenie_trebuet",
+    "record": {
+      "id": "fact.voobrazhenie_trebuet",
+      "subject": "concept.воображение",
+      "relation": "RelRequires",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:voobrazhenie_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "voobrazhenie_trebuet.counterpoint",
+    "record": {
+      "id": "fact.voobrazhenie_trebuet.counterpoint",
+      "subject": "concept.воображение",
+      "relation": "RelRequires",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:voobrazhenie_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "vosproizvodimost_podderzhivaet",
+    "record": {
+      "id": "fact.vosproizvodimost_podderzhivaet",
+      "subject": "concept.воспроизводимость",
+      "relation": "RelSupports",
+      "object": "concept.знание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:vosproizvodimost_podderzhivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "vosproizvodimost_podderzhivaet.counterpoint",
+    "record": {
+      "id": "fact.vosproizvodimost_podderzhivaet.counterpoint",
+      "subject": "concept.воспроизводимость",
+      "relation": "RelSupports",
+      "object": "concept.знание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:vosproizvodimost_podderzhivaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "vybor_trebuet",
+    "record": {
+      "id": "fact.vybor_trebuet",
+      "subject": "concept.выбор",
+      "relation": "RelRequires",
+      "object": "concept.информация",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:vybor_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "vybor_trebuet.counterpoint",
+    "record": {
+      "id": "fact.vybor_trebuet.counterpoint",
+      "subject": "concept.выбор",
+      "relation": "RelRequires",
+      "object": "concept.информация",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:vybor_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "will_goal",
+    "record": {
+      "id": "fact.will_goal",
+      "subject": "concept.воля",
+      "relation": "RelDirectedAt",
+      "object": "concept.deystvie_k_tseli",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9500,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:will_goal",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "will_goal.consequence",
+    "record": {
+      "id": "fact.will_goal.consequence",
+      "subject": "concept.воля",
+      "relation": "RelDependsOn",
+      "object": "concept.deystvie_k_tseli",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "follows_from": "fact.will_goal"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:will_goal.consequence",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "will_goal.counterpoint",
+    "record": {
+      "id": "fact.will_goal.counterpoint",
+      "subject": "concept.воля",
+      "relation": "RelContrastsWith",
+      "object": "concept.deystvie_k_tseli",
+      "kind": "interpretive_claim",
+      "conditions": [
+        {
+          "counters": "fact.will_goal"
+        }
+      ],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:will_goal.counterpoint",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "zakon_napravlena",
+    "record": {
+      "id": "fact.zakon_napravlena",
+      "subject": "concept.закон",
+      "relation": "RelDirectedAt",
+      "object": "concept.справедливость",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:zakon_napravlena",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "zakon_napravlena.counterpoint",
+    "record": {
+      "id": "fact.zakon_napravlena.counterpoint",
+      "subject": "concept.закон",
+      "relation": "RelDirectedAt",
+      "object": "concept.справедливость",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:zakon_napravlena",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "zdorove_svyazan",
+    "record": {
+      "id": "fact.zdorove_svyazan",
+      "subject": "concept.здоровье",
+      "relation": "RelRelatedTo",
+      "object": "concept.природа",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:zdorove_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "zdorove_svyazan.counterpoint",
+    "record": {
+      "id": "fact.zdorove_svyazan.counterpoint",
+      "subject": "concept.здоровье",
+      "relation": "RelRelatedTo",
+      "object": "concept.природа",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:zdorove_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "zhelanie_predpolagaet",
+    "record": {
+      "id": "fact.zhelanie_predpolagaet",
+      "subject": "concept.желание",
+      "relation": "RelPresupposes",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:zhelanie_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "zhelanie_predpolagaet.counterpoint",
+    "record": {
+      "id": "fact.zhelanie_predpolagaet.counterpoint",
+      "subject": "concept.желание",
+      "relation": "RelPresupposes",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:zhelanie_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "zhizn_vyrazhaet",
+    "record": {
+      "id": "fact.zhizn_vyrazhaet",
+      "subject": "concept.жизнь",
+      "relation": "RelExpresses",
+      "object": "concept.становление",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:zhizn_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "zhizn_vyrazhaet.counterpoint",
+    "record": {
+      "id": "fact.zhizn_vyrazhaet.counterpoint",
+      "subject": "concept.жизнь",
+      "relation": "RelExpresses",
+      "object": "concept.становление",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:zhizn_vyrazhaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "zlo_svyazan",
+    "record": {
+      "id": "fact.zlo_svyazan",
+      "subject": "concept.зло",
+      "relation": "RelRelatedTo",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:zlo_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "zlo_svyazan.counterpoint",
+    "record": {
+      "id": "fact.zlo_svyazan.counterpoint",
+      "subject": "concept.зло",
+      "relation": "RelRelatedTo",
+      "object": "concept.свобода",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:zlo_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "znachenie_trebuet",
+    "record": {
+      "id": "fact.znachenie_trebuet",
+      "subject": "concept.значение",
+      "relation": "RelRequires",
+      "object": "concept.сознание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:znachenie_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "znachenie_trebuet.counterpoint",
+    "record": {
+      "id": "fact.znachenie_trebuet.counterpoint",
+      "subject": "concept.значение",
+      "relation": "RelRequires",
+      "object": "concept.сознание",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:znachenie_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "znanie_trebuet",
+    "record": {
+      "id": "fact.znanie_trebuet",
+      "subject": "concept.знание",
+      "relation": "RelRequires",
+      "object": "concept.истина",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:znanie_trebuet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "znanie_trebuet.counterpoint",
+    "record": {
+      "id": "fact.znanie_trebuet.counterpoint",
+      "subject": "concept.знание",
+      "relation": "RelRequires",
+      "object": "concept.истина",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:znanie_trebuet",
       "valid_from": null,
       "valid_to": null,
       "status": "curated"

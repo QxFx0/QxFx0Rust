@@ -10,12 +10,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SEED_DATA = ROOT / "qxfx0-semantic/assets/seed_data.rs"
+SEED_DATA = ROOT / "qxfx0-semantic/src/seed.rs"
 AUDITED = ROOT / "data/gates/response-plan-v2/audited-corpus-manifest.json"
 FACTS = ROOT / "data/packs/philosophy-core-v1/facts.json"
-VALENCY = ROOT / "qxfx0-semantic/assets/valency_frames.tsv"
+VALENCY = ROOT / "qxfx0-plan-v2/assets/valency_frames.tsv"
 LEXEMES = ROOT / "data/lexemes.json"
-PIPELINE = ROOT / "qxfx0-pipeline/src/lib.rs"
+PIPELINE = ROOT / "qxfx0-pipeline/src/turn_types.rs"
 COMPLETION = ROOT / "docs/evidence/response-plan-v2-cohort-observation-completion-v1.json"
 
 SCHEMA = "qxfx0.topic-corpus-batch.v1"
@@ -71,7 +71,10 @@ def valency_frames():
     for line in VALENCY.read_text(encoding="utf-8").splitlines():
         if not line or line.startswith("#") or line.startswith("relation_id\t"):
             continue
-        relation, head_kind, forms, complement = line.split("\t")
+        columns = line.split("\t")
+        if len(columns) not in (4, 6):
+            raise ValidationError(f"malformed valency frame: {line}")
+        relation, head_kind, forms, complement = columns[:4]
         frames[relation] = {
             "head_kind": head_kind,
             "head_forms": forms.split(","),

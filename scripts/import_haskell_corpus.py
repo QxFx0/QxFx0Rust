@@ -60,14 +60,35 @@ def source_is_dirty(repository, paths):
     return result.returncode != 0 or bool(result.stdout.strip())
 
 
-def morphology_surfaces(lexemes_path):
-    lexemes = json.loads(lexemes_path.read_text(encoding="utf-8"))
+# Uninflected function words (conjunctions, particles, prepositions) never
+# carry paradigms, and the noun lexicon rightly omits them; requiring a
+# morphology surface for them blocked 86 multi-word pilot topics on tokens
+# like «и», «к», «на» alone.
+FUNCTION_WORDS = frozenset(
+    """и к как или на с не для от перед но а же бы ли в по за из у о об при
+    без до через про между под над то что чтобы если когда даже уже еще ещё
+    все всё их его ее её мой твой наш ваш свой этот эта эти нас них себе""".split()
+)
+
+
+def lexicon_entries(path):
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(payload, list):
+        return payload
+    return payload.get("lemmas", [])
+
+
+def morphology_surfaces(lexicon_paths):
+    """Surface set across every embedded lexicon: nouns, verbs, adjectives,
+    pronouns. A topic token absent from all of them (and not a function
+    word) is a real lexical gap."""
     surfaces = set()
-    for lexeme in lexemes:
-        surfaces.add(normalize(lexeme["lemma"]))
-        for surface in lexeme.get("forms", {}).values():
-            if surface:
-                surfaces.add(normalize(surface))
+    for path in lexicon_paths:
+        for lexeme in lexicon_entries(path):
+            surfaces.add(normalize(lexeme["lemma"]))
+            for surface in lexeme.get("forms", {}).values():
+                if surface:
+                    surfaces.add(normalize(surface))
     return surfaces
 
 
@@ -141,6 +162,22 @@ def main():
         type=Path,
         default=repo_default / "data/imports/haskell-curated-pilot-v1",
     )
+    parser.add_argument(
+        "--extra-concepts",
+        type=Path,
+        default=None,
+        help="additional candidate concepts.json merged into the alias index "
+        "(review measurement only; matches are recorded, never admitted)",
+    )
+    parser.add_argument(
+        "--typed-slots",
+        type=Path,
+        default=None,
+        help="editorial typed-slots TSV (see data/imports/"
+        "haskell-curated-pilot-v1/typed_slots.tsv) merged into the audited "
+        "index for measurement; a covered topic stops being "
+        "missing_typed_slots, nothing is promoted",
+    )
     args = parser.parse_args()
     if args.limit <= 0:
         parser.error("--limit must be positive")
@@ -150,14 +187,31 @@ def main():
     corpus_path = haskell_repo / "resources/knowledge/curated_predicates.jsonl"
     ontology_path = haskell_repo / "resources/knowledge/ontology.jsonl"
     concepts_path = repo / "data/packs/philosophy-core-v1/concepts.json"
-    lexemes_path = repo / "data/lexemes.json"
+    lexicon_paths = [
+        repo / "data/lexemes.json",
+        repo / "data/verb_lexemes.json",
+        repo / "data/adjective_lexemes.json",
+        repo / "data/pronoun_lexemes.json",
+    ]
     tsv_path = repo / "qxfx0-semantic/assets/argued_topics.tsv"
 
     corpus = load_jsonl(corpus_path)
     ontology = load_jsonl(ontology_path)
     aliases = concept_index(concepts_path)
-    surfaces = morphology_surfaces(lexemes_path)
+    extra_concepts = []
+    if args.extra_concepts is not None:
+        extra_concepts = json.loads(args.extra_concepts.read_text(encoding="utf-8"))
+        extra_index = concept_index(args.extra_concepts)
+        for normalized, matches in extra_index.items():
+            if normalized not in aliases:
+                aliases[normalized] = matches
+    surfaces = morphology_surfaces(lexicon_paths)
     audited = audited_topics(tsv_path)
+    if args.typed_slots is not None:
+        # Review TSV rides on top of the audited profile but never overrides
+        # it: a topic already audited in the release asset stays audited.
+        for topic, entry in audited_topics(args.typed_slots).items():
+            audited.setdefault(topic, entry)
 
     grouped = defaultdict(list)
     first_line = {}
@@ -187,8 +241,14 @@ def main():
         matches = aliases.get(topic, [])
         concept_id = None
         graph_atom_id = None
+        concept_source = None
         if not matches:
             reasons.append("unknown_concept")
+        elif args.extra_concepts is not None and any(
+            match in extra_concepts for match in matches
+        ):
+            concept_source = "candidate"
+            reasons.append("candidate_concept_only")
         elif len(matches) > 1:
             reasons.append("ambiguous_concept")
         else:
@@ -196,7 +256,9 @@ def main():
             graph_atom_id = matches[0]["graph_atom_id"]
 
         topic_tokens = topic.split()
-        if topic_tokens and not all(token in surfaces for token in topic_tokens):
+        if topic_tokens and not all(
+            token in surfaces or token in FUNCTION_WORDS for token in topic_tokens
+        ):
             reasons.append("missing_morphology_surface")
         reasons.extend(validate_predicates(topic, record.get("predicates")))
 
@@ -220,6 +282,7 @@ def main():
             "source_line": first_line[topic],
             "topic": topic,
             "concept_id": concept_id,
+            "concept_source": concept_source,
             "graph_atom_id": graph_atom_id,
             "source_record_count": len(records),
             "status": status,

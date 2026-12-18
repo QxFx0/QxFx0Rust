@@ -4,9 +4,9 @@
   "production_default": "V1",
   "canary_allowlist_changed": false,
   "maturity_totals": {
-    "recognized": 107,
-    "grounded": 30,
-    "audited": 30,
+    "recognized": 141,
+    "grounded": 141,
+    "audited": 141,
     "canary": 6,
     "production_stable": 6
   },

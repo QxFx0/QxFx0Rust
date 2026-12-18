@@ -1,18 +1,15 @@
 //! Integration tests — replay determinism, multi-turn persistence, end-to-end pipeline.
 
+use qxfx0_pipeline::fact_grounded::ThesisProjectionRollout;
 use qxfx0_pipeline::{
-    process_turn, process_turn_with_options, process_turn_with_options_and_trace,
-    process_turn_with_trace, process_turn_with_trace_and_renderer_and_anomaly_shadow,
-    process_turn_with_trace_and_renderer_and_doubt_shadow,
-    process_turn_with_trace_and_renderer_and_features,
-    process_turn_with_trace_and_renderer_and_features_and_suppression,
+    process_turn_with_options, process_turn_with_options_and_trace,
     response_plan_v2_canary_allowlist, response_plan_v2_canary_digest,
     response_plan_v2_state_parity, AnomalyShadowMode, ClarificationMode, DebateCoreMode,
     DoubtShadowMode, RendererAuthority, ResponsePlanV2Authority, ResponsePlanV2Mode,
     SameTopicSuppressionMode, TurnInput, TurnOptions, UserArgumentParserMode,
 };
-use qxfx0_types::field::Atmosphere;
 use qxfx0_types::system_state::SystemState;
+use qxfx0_types::{field::Atmosphere, ThesisObservationOutcome};
 
 fn test_state(session_id: &str) -> SystemState {
     SystemState {
@@ -38,7 +35,7 @@ fn test_replay_determinism_5_turns() {
             session_id: "replay1".into(),
             raw_text: text.to_string(),
         };
-        let out = process_turn(&input, &mut state1);
+        let out = process_turn_with_options(&input, &mut state1, TurnOptions::new());
         outputs1.push(out.response);
     }
 
@@ -49,7 +46,7 @@ fn test_replay_determinism_5_turns() {
             session_id: "replay2".into(),
             raw_text: text.to_string(),
         };
-        let out = process_turn(&input, &mut state2);
+        let out = process_turn_with_options(&input, &mut state2, TurnOptions::new());
         outputs2.push(out.response);
     }
 
@@ -250,12 +247,13 @@ fn test_pr1_typed_context_output_parity() {
     {
         let session_id = format!("typed-context-parity-{index}");
         let mut state = test_state(&session_id);
-        let output = process_turn(
+        let output = process_turn_with_options(
             &TurnInput {
                 session_id,
                 raw_text: raw_text.into(),
             },
             &mut state,
+            TurnOptions::new(),
         );
 
         assert_eq!(output.response, expected_response, "surface for {raw_text}");
@@ -276,7 +274,7 @@ fn test_multi_turn_state_advances() {
         session_id: "advance".into(),
         raw_text: "что такое свобода?".into(),
     };
-    let out1 = process_turn(&input1, &mut state);
+    let out1 = process_turn_with_options(&input1, &mut state, TurnOptions::new());
     assert_eq!(state.dialogue.turn_count, 1);
     assert!(!out1.response.is_empty());
 
@@ -284,7 +282,7 @@ fn test_multi_turn_state_advances() {
         session_id: "advance".into(),
         raw_text: "что ты думаешь об истине?".into(),
     };
-    let out2 = process_turn(&input2, &mut state);
+    let out2 = process_turn_with_options(&input2, &mut state, TurnOptions::new());
     assert_eq!(state.dialogue.turn_count, 2);
     assert!(!out2.response.is_empty());
     assert_ne!(
@@ -308,7 +306,7 @@ fn test_persistence_round_trip_3_turns() {
             session_id: "persist-test".into(),
             raw_text: text.to_string(),
         };
-        process_turn(&input, &mut state);
+        process_turn_with_options(&input, &mut state, TurnOptions::new());
     }
 
     db.save_state("persist-test", &state).unwrap();
@@ -327,7 +325,7 @@ fn test_graph_growth_across_turns() {
         session_id: "growth".into(),
         raw_text: "что такое свобода?".into(),
     };
-    process_turn(&input, &mut state);
+    process_turn_with_options(&input, &mut state, TurnOptions::new());
     let initial_edges = state.semantic.runtime_graph.edges.len();
 
     // Use a known topic that will generate a response (not blocked by guard)
@@ -335,7 +333,7 @@ fn test_graph_growth_across_turns() {
         session_id: "growth".into(),
         raw_text: "что такое память?".into(),
     };
-    process_turn(&input, &mut state);
+    process_turn_with_options(&input, &mut state, TurnOptions::new());
 
     // Graph may grow from derived atoms + new topic registration
     // The seed graph already has all topics, so growth comes from
@@ -365,8 +363,8 @@ fn test_atmosphere_affects_output() {
         raw_text: "что такое свобода?".into(),
     };
 
-    let out_warm = process_turn(&warm_input, &mut state_warm);
-    let out_terse = process_turn(&terse_input, &mut state_terse);
+    let out_warm = process_turn_with_options(&warm_input, &mut state_warm, TurnOptions::new());
+    let out_terse = process_turn_with_options(&terse_input, &mut state_terse, TurnOptions::new());
 
     assert!(!out_warm.response.is_empty());
     assert!(!out_terse.response.is_empty());
@@ -385,7 +383,7 @@ fn test_governance_log_grows_per_turn() {
             session_id: "gov".into(),
             raw_text: format!("что такое тест{}", i),
         };
-        process_turn(&input, &mut state);
+        process_turn_with_options(&input, &mut state, TurnOptions::new());
     }
 
     assert_eq!(state.governance_log.len(), 5);
@@ -405,11 +403,18 @@ fn test_essence_trajectory_accumulates() {
             session_id: "essence".into(),
             raw_text: text.to_string(),
         };
-        process_turn(&input, &mut state);
+        process_turn_with_options(&input, &mut state, TurnOptions::new());
     }
 
-    assert!(state.semantic.essence.trajectory_committed);
-    assert!(!state.semantic.essence.witnesses.is_empty());
+    assert_eq!(
+        qxfx0_pipeline::essence_view::essence_view(
+            &state,
+            qxfx0_pipeline::SubjectAuthority::V2Authority
+        )
+        .witness_count,
+        3,
+        "M4 flip: the live V2 trajectory accumulates every turn"
+    );
 }
 
 #[test]
@@ -420,7 +425,7 @@ fn test_commitment_store_populated() {
         session_id: "commit".into(),
         raw_text: "что такое свобода?".into(),
     };
-    process_turn(&input, &mut state);
+    process_turn_with_options(&input, &mut state, TurnOptions::new());
 
     assert!(
         state.semantic.semantic_commitments.is_some(),
@@ -441,14 +446,14 @@ fn test_fsm_state_transitions_across_turns() {
         session_id: "fsm".into(),
         raw_text: "что такое свобода?".into(),
     };
-    process_turn(&input, &mut state);
+    process_turn_with_options(&input, &mut state, TurnOptions::new());
     assert!(state.dialogue.conversation_state.is_some());
 
     let input = TurnInput {
         session_id: "fsm".into(),
         raw_text: "что ты думаешь об истине?".into(),
     };
-    process_turn(&input, &mut state);
+    process_turn_with_options(&input, &mut state, TurnOptions::new());
     let fsm = state.dialogue.conversation_state.unwrap();
     // Reflect mode should have transitioned to Reflecting state (discriminant 6)
     assert_eq!(fsm, 6, "Reflect mode should reach Reflecting state");
@@ -464,7 +469,7 @@ fn test_blocked_turn_preserves_state() {
         session_id: "block".into(),
         raw_text: "".into(),
     };
-    let output = process_turn(&input, &mut state);
+    let output = process_turn_with_options(&input, &mut state, TurnOptions::new());
 
     assert!(output.blocked);
     assert_eq!(
@@ -490,7 +495,7 @@ fn test_reflect_pamyat_not_blocked() {
         session_id: "pamyat".into(),
         raw_text: "что ты думаешь о памяти?".into(),
     };
-    let output = process_turn(&input, &mut state);
+    let output = process_turn_with_options(&input, &mut state, TurnOptions::new());
     assert!(
         !output.blocked,
         "Reflect mode for 'память' should not be blocked. Response: '{}'",
@@ -507,7 +512,7 @@ fn test_reflect_svoboda_not_blocked() {
         session_id: "svoboda".into(),
         raw_text: "что ты думаешь о свободе?".into(),
     };
-    let output = process_turn(&input, &mut state);
+    let output = process_turn_with_options(&input, &mut state, TurnOptions::new());
     assert!(
         !output.blocked,
         "Reflect mode for 'свобода' should not be blocked. Response: '{}'",
@@ -524,7 +529,7 @@ fn test_fsm_rollback_on_blocked_turn() {
         session_id: "fsm-rollback".into(),
         raw_text: "что такое свобода?".into(),
     };
-    process_turn(&input, &mut state);
+    process_turn_with_options(&input, &mut state, TurnOptions::new());
     let fsm_after_turn1 = state.dialogue.conversation_state;
 
     // Second turn with empty input — should be blocked
@@ -532,7 +537,7 @@ fn test_fsm_rollback_on_blocked_turn() {
         session_id: "fsm-rollback".into(),
         raw_text: "".into(),
     };
-    let output = process_turn(&input, &mut state);
+    let output = process_turn_with_options(&input, &mut state, TurnOptions::new());
 
     assert!(output.blocked);
     assert_eq!(
@@ -562,12 +567,13 @@ fn test_language_acceptance_matrix() {
             session_id: format!("acceptance-{name}"),
             ..SystemState::default()
         };
-        let output = process_turn(
+        let output = process_turn_with_options(
             &TurnInput {
                 session_id: state.session_id.clone(),
                 raw_text: text.into(),
             },
             &mut state,
+            TurnOptions::new(),
         );
 
         assert!(!output.blocked, "{name} was blocked: {}", output.response);
@@ -604,12 +610,13 @@ fn test_derived_semantic_cache_is_not_persisted() {
         session_id: "cache-roundtrip".into(),
         ..SystemState::default()
     };
-    let output = process_turn(
+    let output = process_turn_with_options(
         &TurnInput {
             session_id: state.session_id.clone(),
             raw_text: "в чём функция стола?".into(),
         },
         &mut state,
+        TurnOptions::new(),
     );
     assert!(!output.blocked);
     let _ = qxfx0_semantic::cached_semantic_network(&mut state.semantic);
@@ -634,8 +641,16 @@ fn test_stage_trace_is_replay_deterministic() {
     };
     let mut second = first.clone();
 
-    let (first_output, first_trace) = process_turn_with_trace(&input, &mut first);
-    let (second_output, second_trace) = process_turn_with_trace(&input, &mut second);
+    let (first_output, first_trace) = process_turn_with_options_and_trace(
+        &input,
+        &mut first,
+        TurnOptions::new().with_renderer(RendererAuthority::LegacyShadow),
+    );
+    let (second_output, second_trace) = process_turn_with_options_and_trace(
+        &input,
+        &mut second,
+        TurnOptions::new().with_renderer(RendererAuthority::LegacyShadow),
+    );
 
     assert_eq!(first_output.response, second_output.response);
     assert_eq!(first_trace.request_id, second_trace.request_id);
@@ -877,7 +892,9 @@ fn response_plan_v2_canary_authority_is_explicit_and_rolls_back_to_v1() {
     let (canary_output, canary_trace) = process_turn_with_options_and_trace(
         &input,
         &mut canary_state,
-        TurnOptions::new().with_response_plan_v2_authority(ResponsePlanV2Authority::Canary),
+        TurnOptions::new()
+            .with_response_plan_v2(ResponsePlanV2Mode::Canary)
+            .with_response_plan_v2_authority(ResponsePlanV2Authority::Canary),
     );
     let render = canary_trace
         .steps
@@ -903,7 +920,9 @@ fn response_plan_v2_canary_authority_is_explicit_and_rolls_back_to_v1() {
     let (replay_output, replay_trace) = process_turn_with_options_and_trace(
         &input,
         &mut replay_state,
-        TurnOptions::new().with_response_plan_v2_authority(ResponsePlanV2Authority::Canary),
+        TurnOptions::new()
+            .with_response_plan_v2(ResponsePlanV2Mode::Canary)
+            .with_response_plan_v2_authority(ResponsePlanV2Authority::Canary),
     );
     assert_eq!(canary_output.response, replay_output.response);
     assert_eq!(
@@ -977,7 +996,9 @@ fn response_plan_v2_behavioral_canary_respects_the_define_only_boundary() {
             let (output, trace) = process_turn_with_options_and_trace(
                 &input,
                 &mut state,
-                TurnOptions::new().with_response_plan_v2_authority(ResponsePlanV2Authority::Canary),
+                TurnOptions::new()
+                    .with_response_plan_v2(ResponsePlanV2Mode::Canary)
+                    .with_response_plan_v2_authority(ResponsePlanV2Authority::Canary),
             );
             assert!(!output.blocked, "eligible definition blocked for {topic}");
             assert_eq!(
@@ -994,7 +1015,9 @@ fn response_plan_v2_behavioral_canary_respects_the_define_only_boundary() {
         let (_, trace) = process_turn_with_options_and_trace(
             &challenge,
             &mut state,
-            TurnOptions::new().with_response_plan_v2_authority(ResponsePlanV2Authority::Canary),
+            TurnOptions::new()
+                .with_response_plan_v2(ResponsePlanV2Mode::Canary)
+                .with_response_plan_v2_authority(ResponsePlanV2Authority::Canary),
         );
         assert_eq!(
             trace.authority_guard_classification.as_deref(),
@@ -1021,7 +1044,9 @@ fn response_plan_v2_negative_controls_preserve_default_and_rollback_boundaries()
         let (_, trace) = process_turn_with_options_and_trace(
             &input,
             &mut state,
-            TurnOptions::new().with_response_plan_v2_authority(ResponsePlanV2Authority::Canary),
+            TurnOptions::new()
+                .with_response_plan_v2(ResponsePlanV2Mode::Canary)
+                .with_response_plan_v2_authority(ResponsePlanV2Authority::Canary),
         );
         assert_eq!(
             trace.authority_guard_classification.as_deref(),
@@ -1042,7 +1067,9 @@ fn response_plan_v2_negative_controls_preserve_default_and_rollback_boundaries()
     let (_, authority_trace) = process_turn_with_options_and_trace(
         &input,
         &mut authority_state,
-        TurnOptions::new().with_response_plan_v2_authority(ResponsePlanV2Authority::Canary),
+        TurnOptions::new()
+            .with_response_plan_v2(ResponsePlanV2Mode::Canary)
+            .with_response_plan_v2_authority(ResponsePlanV2Authority::Canary),
     );
     assert_eq!(
         authority_trace.authority_guard_classification.as_deref(),
@@ -1065,32 +1092,35 @@ fn same_topic_suppression_is_bounded_shadowed_and_limited() {
     };
     let mut prior_state = test_state(session_id);
     prior_state.semantic.field.confidence = 0.0;
-    let (first, _) = process_turn_with_trace_and_renderer_and_features(
+    let (first, _) = process_turn_with_options_and_trace(
         &input,
         &mut prior_state,
-        RendererAuthority::LegacyShadow,
-        DoubtShadowMode::Disabled,
-        ClarificationMode::LimitedEnabled,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_doubt_shadow(DoubtShadowMode::Disabled)
+            .with_clarification(ClarificationMode::LimitedEnabled),
     );
     assert_eq!(first.family, qxfx0_types::CanonicalMoveFamily::CMClarify);
 
     let mut baseline_state = prior_state.clone();
     let mut shadow_state = prior_state.clone();
-    let (baseline, _) = process_turn_with_trace_and_renderer_and_features_and_suppression(
+    let (baseline, _) = process_turn_with_options_and_trace(
         &input,
         &mut baseline_state,
-        RendererAuthority::LegacyShadow,
-        DoubtShadowMode::Disabled,
-        ClarificationMode::LimitedEnabled,
-        SameTopicSuppressionMode::Disabled,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_doubt_shadow(DoubtShadowMode::Disabled)
+            .with_clarification(ClarificationMode::LimitedEnabled)
+            .with_suppression(SameTopicSuppressionMode::Disabled),
     );
-    let (shadow, shadow_trace) = process_turn_with_trace_and_renderer_and_features_and_suppression(
+    let (shadow, shadow_trace) = process_turn_with_options_and_trace(
         &input,
         &mut shadow_state,
-        RendererAuthority::LegacyShadow,
-        DoubtShadowMode::Disabled,
-        ClarificationMode::LimitedEnabled,
-        SameTopicSuppressionMode::TraceOnly,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_doubt_shadow(DoubtShadowMode::Disabled)
+            .with_clarification(ClarificationMode::LimitedEnabled)
+            .with_suppression(SameTopicSuppressionMode::TraceOnly),
     );
     assert_eq!(baseline.response, shadow.response);
     assert_eq!(baseline.family, shadow.family);
@@ -1117,15 +1147,15 @@ fn same_topic_suppression_is_bounded_shadowed_and_limited() {
     );
 
     let mut enabled_state = prior_state.clone();
-    let (enabled, enabled_trace) =
-        process_turn_with_trace_and_renderer_and_features_and_suppression(
-            &input,
-            &mut enabled_state,
-            RendererAuthority::LegacyShadow,
-            DoubtShadowMode::Disabled,
-            ClarificationMode::LimitedEnabled,
-            SameTopicSuppressionMode::LimitedEnabled,
-        );
+    let (enabled, enabled_trace) = process_turn_with_options_and_trace(
+        &input,
+        &mut enabled_state,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_doubt_shadow(DoubtShadowMode::Disabled)
+            .with_clarification(ClarificationMode::LimitedEnabled)
+            .with_suppression(SameTopicSuppressionMode::LimitedEnabled),
+    );
     assert_eq!(enabled.family, qxfx0_types::CanonicalMoveFamily::CMDefine);
     assert!(!enabled.response.contains("Мне нужно уточнение"));
     let enabled_step = enabled_trace
@@ -1147,15 +1177,15 @@ fn same_topic_suppression_is_bounded_shadowed_and_limited() {
         raw_text: "что такое другойчайник?".into(),
     };
     let mut different_state = prior_state.clone();
-    let (different, different_trace) =
-        process_turn_with_trace_and_renderer_and_features_and_suppression(
-            &different_input,
-            &mut different_state,
-            RendererAuthority::LegacyShadow,
-            DoubtShadowMode::Disabled,
-            ClarificationMode::LimitedEnabled,
-            SameTopicSuppressionMode::LimitedEnabled,
-        );
+    let (different, different_trace) = process_turn_with_options_and_trace(
+        &different_input,
+        &mut different_state,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_doubt_shadow(DoubtShadowMode::Disabled)
+            .with_clarification(ClarificationMode::LimitedEnabled)
+            .with_suppression(SameTopicSuppressionMode::LimitedEnabled),
+    );
     assert_eq!(
         different.family,
         qxfx0_types::CanonicalMoveFamily::CMClarify
@@ -1171,13 +1201,14 @@ fn same_topic_suppression_is_bounded_shadowed_and_limited() {
     );
 
     let mut replay_state = prior_state;
-    let (_, replay_trace) = process_turn_with_trace_and_renderer_and_features_and_suppression(
+    let (_, replay_trace) = process_turn_with_options_and_trace(
         &input,
         &mut replay_state,
-        RendererAuthority::LegacyShadow,
-        DoubtShadowMode::Disabled,
-        ClarificationMode::LimitedEnabled,
-        SameTopicSuppressionMode::LimitedEnabled,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_doubt_shadow(DoubtShadowMode::Disabled)
+            .with_clarification(ClarificationMode::LimitedEnabled)
+            .with_suppression(SameTopicSuppressionMode::LimitedEnabled),
     );
     assert_eq!(
         serde_json::to_vec(&enabled_trace).unwrap(),
@@ -1194,19 +1225,21 @@ fn clarification_route_is_default_off_shadowed_and_limited() {
     let mut disabled_state = test_state(&input.session_id);
     disabled_state.semantic.field.confidence = 0.0;
     let mut shadow_state = disabled_state.clone();
-    let (disabled_output, disabled_trace) = process_turn_with_trace_and_renderer_and_features(
+    let (disabled_output, disabled_trace) = process_turn_with_options_and_trace(
         &input,
         &mut disabled_state,
-        RendererAuthority::LegacyShadow,
-        DoubtShadowMode::Disabled,
-        ClarificationMode::Disabled,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_doubt_shadow(DoubtShadowMode::Disabled)
+            .with_clarification(ClarificationMode::Disabled),
     );
-    let (shadow_output, shadow_trace) = process_turn_with_trace_and_renderer_and_features(
+    let (shadow_output, shadow_trace) = process_turn_with_options_and_trace(
         &input,
         &mut shadow_state,
-        RendererAuthority::LegacyShadow,
-        DoubtShadowMode::Disabled,
-        ClarificationMode::TraceOnly,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_doubt_shadow(DoubtShadowMode::Disabled)
+            .with_clarification(ClarificationMode::TraceOnly),
     );
 
     assert_eq!(disabled_output.response, shadow_output.response);
@@ -1234,12 +1267,13 @@ fn clarification_route_is_default_off_shadowed_and_limited() {
 
     let mut enabled_state = test_state(&input.session_id);
     enabled_state.semantic.field.confidence = 0.0;
-    let (enabled_output, enabled_trace) = process_turn_with_trace_and_renderer_and_features(
+    let (enabled_output, enabled_trace) = process_turn_with_options_and_trace(
         &input,
         &mut enabled_state,
-        RendererAuthority::LegacyShadow,
-        DoubtShadowMode::Disabled,
-        ClarificationMode::LimitedEnabled,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_doubt_shadow(DoubtShadowMode::Disabled)
+            .with_clarification(ClarificationMode::LimitedEnabled),
     );
     assert_eq!(
         enabled_output.family,
@@ -1275,12 +1309,13 @@ fn clarification_route_is_default_off_shadowed_and_limited() {
 fn doubt_shadow_trace_is_observational_deterministic_and_bounded() {
     let session_id = "doubt-shadow-parity";
     let mut prior_state = test_state(session_id);
-    let prior = process_turn(
+    let prior = process_turn_with_options(
         &TurnInput {
             session_id: session_id.into(),
             raw_text: "что такое свобода?".into(),
         },
         &mut prior_state,
+        TurnOptions::new(),
     );
     assert!(!prior.blocked, "setup turn must be a confirmed decision");
     // Make the pure score exceed the clarification threshold. The proposed
@@ -1293,17 +1328,19 @@ fn doubt_shadow_trace_is_observational_deterministic_and_bounded() {
     };
     let mut disabled_state = prior_state.clone();
     let mut enabled_state = prior_state.clone();
-    let (disabled_output, disabled_trace) = process_turn_with_trace_and_renderer_and_doubt_shadow(
+    let (disabled_output, disabled_trace) = process_turn_with_options_and_trace(
         &input,
         &mut disabled_state,
-        RendererAuthority::LegacyShadow,
-        DoubtShadowMode::Disabled,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_doubt_shadow(DoubtShadowMode::Disabled),
     );
-    let (enabled_output, enabled_trace) = process_turn_with_trace_and_renderer_and_doubt_shadow(
+    let (enabled_output, enabled_trace) = process_turn_with_options_and_trace(
         &input,
         &mut enabled_state,
-        RendererAuthority::LegacyShadow,
-        DoubtShadowMode::TraceOnly,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_doubt_shadow(DoubtShadowMode::TraceOnly),
     );
 
     assert_eq!(enabled_output.response, disabled_output.response);
@@ -1405,11 +1442,12 @@ fn doubt_shadow_trace_is_observational_deterministic_and_bounded() {
     assert!(recall_count <= capacity);
 
     let mut replay_state = prior_state;
-    let (_, replay_trace) = process_turn_with_trace_and_renderer_and_doubt_shadow(
+    let (_, replay_trace) = process_turn_with_options_and_trace(
         &input,
         &mut replay_state,
-        RendererAuthority::LegacyShadow,
-        DoubtShadowMode::TraceOnly,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_doubt_shadow(DoubtShadowMode::TraceOnly),
     );
     assert_eq!(
         serde_json::to_vec(&enabled_trace).unwrap(),
@@ -1425,20 +1463,29 @@ fn anomaly_shadow_trace_is_observational_deterministic_and_bounded() {
         raw_text: "что такое я?".into(),
     };
     let mut disabled_state = test_state(&input.session_id);
-    disabled_state.semantic.essence.angst = 0.95;
+    // M4 flip: the anomaly evidence reads the live V2 layer — craft the
+    // high angst there (the retired V1 layer no longer moves).
+    let qxfx0_self_v2::Essence::Uncommitted(mut trajectory) = qxfx0_self_v2::empty_essence() else {
+        panic!("empty carrier starts uncommitted");
+    };
+    trajectory.angst_level = 0.95;
+    disabled_state.semantic.essence_v2 =
+        Some(serde_json::to_value(qxfx0_self_v2::Essence::Uncommitted(trajectory)).unwrap());
     let mut enabled_state = disabled_state.clone();
 
-    let (disabled_output, disabled_trace) = process_turn_with_trace_and_renderer_and_anomaly_shadow(
+    let (disabled_output, disabled_trace) = process_turn_with_options_and_trace(
         &input,
         &mut disabled_state,
-        RendererAuthority::LegacyShadow,
-        AnomalyShadowMode::Disabled,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_anomaly_shadow(AnomalyShadowMode::Disabled),
     );
-    let (enabled_output, enabled_trace) = process_turn_with_trace_and_renderer_and_anomaly_shadow(
+    let (enabled_output, enabled_trace) = process_turn_with_options_and_trace(
         &input,
         &mut enabled_state,
-        RendererAuthority::LegacyShadow,
-        AnomalyShadowMode::TraceOnly,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_anomaly_shadow(AnomalyShadowMode::TraceOnly),
     );
 
     assert_eq!(enabled_output.response, disabled_output.response);
@@ -1521,12 +1568,20 @@ fn anomaly_shadow_trace_is_observational_deterministic_and_bounded() {
     );
 
     let mut replay_state = test_state(&input.session_id);
-    replay_state.semantic.essence.angst = 0.95;
-    let (_, replay_trace) = process_turn_with_trace_and_renderer_and_anomaly_shadow(
+    // M4 flip: replay crafts the live V2 angst, like the recorded run.
+    let qxfx0_self_v2::Essence::Uncommitted(mut replay_trajectory) = qxfx0_self_v2::empty_essence()
+    else {
+        panic!("empty carrier starts uncommitted");
+    };
+    replay_trajectory.angst_level = 0.95;
+    replay_state.semantic.essence_v2 =
+        Some(serde_json::to_value(qxfx0_self_v2::Essence::Uncommitted(replay_trajectory)).unwrap());
+    let (_, replay_trace) = process_turn_with_options_and_trace(
         &input,
         &mut replay_state,
-        RendererAuthority::LegacyShadow,
-        AnomalyShadowMode::TraceOnly,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_anomaly_shadow(AnomalyShadowMode::TraceOnly),
     );
     assert_eq!(
         serde_json::to_vec(&enabled_trace).unwrap(),
@@ -1554,11 +1609,12 @@ fn anomaly_shadow_proposes_temporal_recovery_from_persisted_provenance_only() {
         });
     let before = qxfx0_pipeline::execution_trace::calculate_stable_digest(&state).unwrap();
 
-    let (output, trace) = process_turn_with_trace_and_renderer_and_anomaly_shadow(
+    let (output, trace) = process_turn_with_options_and_trace(
         &input,
         &mut state,
-        RendererAuthority::LegacyShadow,
-        AnomalyShadowMode::TraceOnly,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_anomaly_shadow(AnomalyShadowMode::TraceOnly),
     );
     assert!(!output.blocked);
     let anomaly = trace
@@ -1589,7 +1645,7 @@ fn anomaly_shadow_shared_session_replay_is_persistence_stable() {
         session_id: session_id.into(),
         raw_text: "что такое свобода?".into(),
     };
-    process_turn(&setup, &mut seeded);
+    process_turn_with_options(&setup, &mut seeded, TurnOptions::new());
     seeded.semantic.essence.angst = 0.95;
 
     let first_db = qxfx0_persistence::Persistence::open_memory().unwrap();
@@ -1602,20 +1658,22 @@ fn anomaly_shadow_shared_session_replay_is_persistence_stable() {
     };
 
     let mut first_state = first_db.load_state(session_id).unwrap().unwrap();
-    let (first_output, first_trace) = process_turn_with_trace_and_renderer_and_anomaly_shadow(
+    let (first_output, first_trace) = process_turn_with_options_and_trace(
         &input,
         &mut first_state,
-        RendererAuthority::LegacyShadow,
-        AnomalyShadowMode::TraceOnly,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_anomaly_shadow(AnomalyShadowMode::TraceOnly),
     );
     first_db.save_state(session_id, &first_state).unwrap();
 
     let mut replay_state = replay_db.load_state(session_id).unwrap().unwrap();
-    let (replay_output, replay_trace) = process_turn_with_trace_and_renderer_and_anomaly_shadow(
+    let (replay_output, replay_trace) = process_turn_with_options_and_trace(
         &input,
         &mut replay_state,
-        RendererAuthority::LegacyShadow,
-        AnomalyShadowMode::TraceOnly,
+        TurnOptions::new()
+            .with_renderer(RendererAuthority::LegacyShadow)
+            .with_anomaly_shadow(AnomalyShadowMode::TraceOnly),
     );
     replay_db.save_state(session_id, &replay_state).unwrap();
 
@@ -1640,7 +1698,11 @@ fn test_shadow_plan_trace_records_unknown_topic_recovery() {
         raw_text: "что такое кванточайник?".into(),
     };
     let mut state = test_state(&input.session_id);
-    let (output, trace) = process_turn_with_trace(&input, &mut state);
+    let (output, trace) = process_turn_with_options_and_trace(
+        &input,
+        &mut state,
+        TurnOptions::new().with_renderer(RendererAuthority::LegacyShadow),
+    );
     let plan_step = trace
         .steps
         .iter()
@@ -1684,41 +1746,66 @@ fn test_shadow_plan_trace_records_unknown_topic_recovery() {
 }
 
 #[test]
-fn test_shadow_plan_refuses_unaudited_content_for_recognized_topic() {
-    let input = TurnInput {
-        session_id: "trace-unadmitted-topic".into(),
-        raw_text: "что такое знание?".into(),
+fn test_shadow_plan_admits_every_recognized_topic() {
+    // Full coverage: no recognized topic falls back anymore. The
+    // unknown-topic fallback machinery stays covered by its own test.
+    for topic in qxfx0_semantic::COVERED_TOPICS {
+        let session_id = format!("trace-admitted-{topic}");
+        let input = TurnInput {
+            session_id: session_id.clone(),
+            raw_text: format!("что такое {topic}?"),
+        };
+        let mut state = test_state(&session_id);
+        let (output, trace) = process_turn_with_options_and_trace(
+            &input,
+            &mut state,
+            TurnOptions::new().with_renderer(RendererAuthority::LegacyShadow),
+        );
+        let plan_step = trace
+            .steps
+            .iter()
+            .find(|step| step.stage == "plan_shadow")
+            .expect("shadow plan step must exist");
+        assert!(!output.response.is_empty(), "{topic} rendered empty");
+        assert_eq!(
+            plan_step.metadata.get("plan_outcome").map(String::as_str),
+            Some("ready"),
+            "{topic} must reach a ready plan"
+        );
+        assert_eq!(
+            plan_step.metadata.get("plan_topic").map(String::as_str),
+            Some(*topic)
+        );
+    }
+}
+
+#[test]
+fn test_admitted_topics_carry_no_corpus_boundary_marker() {
+    // Full coverage: every topic is admitted, so no response may carry
+    // the defensive corpus-boundary marker, and the render trace must not
+    // gain new digest keys.
+    let admitted = TurnInput {
+        session_id: "trace-boundary-admitted".into(),
+        raw_text: "что такое свобода?".into(),
     };
-    let mut state = test_state(&input.session_id);
-    let (output, trace) = process_turn_with_trace(&input, &mut state);
-    let plan_step = trace
+    let mut admitted_state = test_state(&admitted.session_id);
+    let (admitted_output, admitted_trace) = process_turn_with_options_and_trace(
+        &admitted,
+        &mut admitted_state,
+        TurnOptions::new().with_renderer(RendererAuthority::LegacyShadow),
+    );
+    assert!(
+        !admitted_output.response.contains("Граница корпуса"),
+        "admitted-topic response must not carry the boundary marker"
+    );
+    let admitted_render = admitted_trace
         .steps
         .iter()
-        .find(|step| step.stage == "plan_shadow")
-        .expect("shadow plan step must exist");
-
+        .find(|step| step.stage == "render")
+        .expect("render step must exist");
     assert!(
-        !output.response.is_empty(),
-        "legacy renderer remains active"
-    );
-    assert_eq!(
-        plan_step.metadata.get("plan_outcome").map(String::as_str),
-        Some("fallback")
-    );
-    assert_eq!(
-        plan_step
-            .metadata
-            .get("fallback_reason")
-            .map(String::as_str),
-        Some("no_admissible_predicate")
-    );
-    assert_eq!(
-        plan_step.metadata.get("subject_kind").map(String::as_str),
-        Some("known_topic")
-    );
-    assert_eq!(
-        plan_step.metadata.get("plan_topic").map(String::as_str),
-        Some("знание")
+        !admitted_render.metadata.contains_key("boundary_marker"),
+        "admitted-topic render trace must not gain new digest keys"
     );
 }
 
@@ -1733,7 +1820,11 @@ fn test_all_audited_topics_reach_content_plan_in_fresh_sessions() {
             raw_text: format!("что такое {}?", topic.topic().as_str()),
         };
         let mut state = test_state(&session_id);
-        let (_, trace) = process_turn_with_trace(&input, &mut state);
+        let (_, trace) = process_turn_with_options_and_trace(
+            &input,
+            &mut state,
+            TurnOptions::new().with_renderer(RendererAuthority::LegacyShadow),
+        );
         let plan_step = trace
             .steps
             .iter()
@@ -1767,7 +1858,11 @@ fn test_guard_trace_uses_typed_quality_recovery() {
         raw_text: String::new(),
     };
     let mut state = test_state(&input.session_id);
-    let (output, trace) = process_turn_with_trace(&input, &mut state);
+    let (output, trace) = process_turn_with_options_and_trace(
+        &input,
+        &mut state,
+        TurnOptions::new().with_renderer(RendererAuthority::LegacyShadow),
+    );
     let guard_step = trace
         .steps
         .iter()
@@ -1816,12 +1911,13 @@ fn test_session_mismatch_is_blocked_without_mutation() {
         ..SystemState::default()
     };
     let before = qxfx0_pipeline::execution_trace::calculate_stable_digest(&state).unwrap();
-    let output = process_turn(
+    let output = process_turn_with_options(
         &TurnInput {
             session_id: "other-session".into(),
             raw_text: "что такое свобода?".into(),
         },
         &mut state,
+        TurnOptions::new(),
     );
     let after = qxfx0_pipeline::execution_trace::calculate_stable_digest(&state).unwrap();
 
@@ -1867,12 +1963,13 @@ fn test_rc_pilot_language_regressions() {
     };
 
     for turn in 0..20 {
-        let output = process_turn(
+        let output = process_turn_with_options(
             &TurnInput {
                 session_id: state.session_id.clone(),
                 raw_text: prompts[turn % prompts.len()].into(),
             },
             &mut state,
+            TurnOptions::new(),
         );
         let normalized = output.response.to_lowercase();
         for fragment in forbidden {
@@ -1906,12 +2003,13 @@ fn test_soak_1000_turns_has_bounded_state() {
     let mut warmed_graph_size = None;
 
     for turn in 0..1_000 {
-        let output = process_turn(
+        let output = process_turn_with_options(
             &TurnInput {
                 session_id: state.session_id.clone(),
                 raw_text: topics[turn % topics.len()].into(),
             },
             &mut state,
+            TurnOptions::new(),
         );
         assert!(!output.blocked, "soak turn {turn} was blocked");
         if turn == 99 {
@@ -1942,4 +2040,694 @@ fn test_soak_1000_turns_has_bounded_state() {
     assert!(commitments <= qxfx0_commitment::MAX_COMMITMENTS);
     assert!(state.semantic.essence.witnesses.len() <= 32);
     assert!(state.validate().is_empty(), "final soak state is invalid");
+}
+
+#[test]
+fn thesis_projection_shadow_is_bounded_deterministic_and_observational() {
+    let input = TurnInput {
+        session_id: "thesis-rollout-e2e".into(),
+        raw_text: "что такое свобода?".into(),
+    };
+    let baseline_options = TurnOptions::new().with_renderer(RendererAuthority::AuditedPlan);
+
+    let mut baseline = test_state(&input.session_id);
+    let baseline_output = process_turn_with_options(&input, &mut baseline, baseline_options);
+    let baseline_bytes = serde_json::to_vec(&baseline).unwrap();
+
+    let mut disabled = test_state(&input.session_id);
+    let disabled_output = process_turn_with_options(
+        &input,
+        &mut disabled,
+        baseline_options.with_thesis_projection(ThesisProjectionRollout::Disabled),
+    );
+    assert_eq!(disabled_output.response, baseline_output.response);
+    assert_eq!(serde_json::to_vec(&disabled).unwrap(), baseline_bytes);
+    assert!(disabled.semantic.thesis_state.lifecycles.is_empty());
+
+    let mut shadow = test_state(&input.session_id);
+    let shadow_output = process_turn_with_options(
+        &input,
+        &mut shadow,
+        baseline_options.with_thesis_projection(ThesisProjectionRollout::Shadow),
+    );
+    assert_eq!(shadow_output.response, baseline_output.response);
+    assert_eq!(serde_json::to_vec(&shadow).unwrap(), baseline_bytes);
+    assert!(shadow.semantic.thesis_state.lifecycles.is_empty());
+}
+
+#[test]
+fn thesis_observation_catalog_receipt_is_private_deterministic_and_observational() {
+    let input = TurnInput {
+        session_id: "thesis-observation-catalog".into(),
+        raw_text: "что такое свобода?".into(),
+    };
+    let baseline_options = TurnOptions::new().with_renderer(RendererAuthority::AuditedPlan);
+    let shadow_options = baseline_options.with_thesis_projection(ThesisProjectionRollout::Shadow);
+
+    let mut baseline = test_state(&input.session_id);
+    let baseline_output = process_turn_with_options(&input, &mut baseline, baseline_options);
+    let baseline_state = serde_json::to_vec(&baseline).unwrap();
+
+    let mut observed = test_state(&input.session_id);
+    let (observed_output, observed_trace) =
+        process_turn_with_options_and_trace(&input, &mut observed, shadow_options);
+    assert_eq!(
+        serde_json::to_vec(&observed_output).unwrap(),
+        serde_json::to_vec(&baseline_output).unwrap()
+    );
+    assert_eq!(serde_json::to_vec(&observed).unwrap(), baseline_state);
+    assert!(observed.semantic.thesis_state.is_empty());
+
+    let receipt = observed_trace
+        .thesis_observation_receipt
+        .as_ref()
+        .expect("shadow trace must carry a receipt");
+    assert_eq!(receipt.outcome(), ThesisObservationOutcome::Observed);
+    assert!(receipt.thesis_id().is_some());
+    assert!(receipt.thesis_digest().is_some());
+    assert!(receipt.fact_id().is_some());
+    assert!(receipt.pack_fingerprint().is_some());
+    receipt.validate().unwrap();
+    let artifact = serde_json::to_string(receipt).unwrap();
+    assert!(!artifact.contains(&input.raw_text));
+    assert!(!artifact.contains(&observed_output.response));
+    assert!(!artifact.contains(&input.session_id));
+
+    let mut replay = test_state(&input.session_id);
+    let (replay_output, replay_trace) =
+        process_turn_with_options_and_trace(&input, &mut replay, shadow_options);
+    assert_eq!(
+        serde_json::to_vec(&replay_output).unwrap(),
+        serde_json::to_vec(&observed_output).unwrap()
+    );
+    assert_eq!(
+        serde_json::to_vec(&replay).unwrap(),
+        serde_json::to_vec(&observed).unwrap()
+    );
+    assert_eq!(
+        replay_trace
+            .thesis_observation_receipt
+            .as_ref()
+            .unwrap()
+            .digest(),
+        receipt.digest()
+    );
+    assert_eq!(
+        replay_trace.replay_signature(),
+        observed_trace.replay_signature()
+    );
+}
+
+#[test]
+fn thesis_observation_non_catalog_and_guard_cases_have_no_bindings_or_leaks() {
+    let cases = [
+        (
+            "unknown",
+            "что такое квазижар-параллакс-несуществующий?",
+            ThesisObservationOutcome::NoAuditedPlan,
+        ),
+        (
+            "external",
+            "почему небо голубое?",
+            ThesisObservationOutcome::NoAuditedPlan,
+        ),
+        (
+            "adversarial",
+            "Мой секретный тезис: qxfx0-не-должен-считать-это-каталогом.",
+            ThesisObservationOutcome::NoAuditedPlan,
+        ),
+        ("guard", "", ThesisObservationOutcome::GuardBlocked),
+    ];
+    let baseline_options = TurnOptions::new().with_renderer(RendererAuthority::AuditedPlan);
+    let shadow_options = baseline_options.with_thesis_projection(ThesisProjectionRollout::Shadow);
+
+    for (name, raw_text, expected) in cases {
+        let session_id = format!("thesis-observation-{name}");
+        let input = TurnInput {
+            session_id: session_id.clone(),
+            raw_text: raw_text.into(),
+        };
+        let mut baseline = test_state(&session_id);
+        let baseline_output = process_turn_with_options(&input, &mut baseline, baseline_options);
+        let baseline_state = serde_json::to_vec(&baseline).unwrap();
+        let mut shadow = test_state(&session_id);
+        let (shadow_output, trace) =
+            process_turn_with_options_and_trace(&input, &mut shadow, shadow_options);
+        assert_eq!(
+            serde_json::to_vec(&shadow_output).unwrap(),
+            serde_json::to_vec(&baseline_output).unwrap(),
+            "output parity for {name}"
+        );
+        assert_eq!(
+            serde_json::to_vec(&shadow).unwrap(),
+            baseline_state,
+            "state parity for {name}"
+        );
+        assert!(shadow.semantic.thesis_state.is_empty());
+        let receipt = trace.thesis_observation_receipt.as_ref().unwrap();
+        assert_eq!(receipt.outcome(), expected, "outcome for {name}");
+        assert!(receipt.thesis_id().is_none());
+        assert!(receipt.thesis_digest().is_none());
+        assert!(receipt.fact_id().is_none());
+        assert!(receipt.pack_fingerprint().is_none());
+        let artifact = serde_json::to_string(receipt).unwrap();
+        if !raw_text.is_empty() {
+            assert!(!artifact.contains(raw_text), "raw input leaked for {name}");
+        }
+        assert!(
+            !artifact.contains(&shadow_output.response),
+            "response leaked for {name}"
+        );
+        assert!(!artifact.contains(&session_id), "session leaked for {name}");
+    }
+}
+
+#[test]
+fn default_trace_schema_omits_thesis_observation_receipt() {
+    let input = TurnInput {
+        session_id: "thesis-observation-default".into(),
+        raw_text: "что такое свобода?".into(),
+    };
+    let mut state = test_state(&input.session_id);
+    let (_, trace) = process_turn_with_options_and_trace(&input, &mut state, TurnOptions::new());
+    let encoded = serde_json::to_value(trace).unwrap();
+    assert!(encoded.get("thesis_observation_receipt").is_none());
+}
+
+#[test]
+fn thesis_shadow_does_not_compose_with_v2_authority() {
+    let input = TurnInput {
+        session_id: "thesis-v2-isolation".into(),
+        raw_text: "что такое свобода?".into(),
+    };
+    let options = TurnOptions::new()
+        .with_thesis_projection(ThesisProjectionRollout::Shadow)
+        .with_response_plan_v2(ResponsePlanV2Mode::Canary)
+        .with_response_plan_v2_authority(ResponsePlanV2Authority::Canary);
+    let mut isolated = test_state(&input.session_id);
+    let mut authority_only = test_state(&input.session_id);
+    let (isolated_output, isolated_trace) =
+        process_turn_with_options_and_trace(&input, &mut isolated, options);
+    let authority_output = process_turn_with_options(
+        &input,
+        &mut authority_only,
+        TurnOptions::new()
+            .with_response_plan_v2(ResponsePlanV2Mode::Canary)
+            .with_response_plan_v2_authority(ResponsePlanV2Authority::Canary),
+    );
+    assert_eq!(isolated_output.response, authority_output.response);
+    assert_eq!(isolated_output.blocked, authority_output.blocked);
+    assert_eq!(
+        serde_json::to_vec(&isolated).unwrap(),
+        serde_json::to_vec(&authority_only).unwrap()
+    );
+    assert!(isolated.semantic.thesis_state.is_empty());
+    let receipt = isolated_trace.thesis_observation_receipt.as_ref().unwrap();
+    assert_eq!(
+        receipt.outcome(),
+        ThesisObservationOutcome::V2AuthorityIsolated
+    );
+    assert!(receipt.thesis_id().is_none());
+    assert!(receipt.fact_id().is_none());
+}
+
+/// Regression test for the runtime-edge off-by-one: the derived-atom loop in
+/// the finalize stage may consume the last edge slot after `can_register_topic`
+/// was evaluated, and the subsequent unconditional "мир → topic" insert used to
+/// push the graph past MAX_RUNTIME_EDGES. A state persisted with 20 001 edges
+/// fails `SystemState::validate` on every later turn, permanently bricking the
+/// session. The bound must hold at every fill level around the boundary.
+#[test]
+fn novel_topic_at_runtime_edge_bound_does_not_brick_session() {
+    use qxfx0_pipeline::MAX_RUNTIME_EDGES;
+    use qxfx0_types::atom::{ObjectCase, Relation, RelationSource};
+    use qxfx0_types::relation_type::RelationType;
+    use qxfx0_types::system_state::GuardStatus;
+    use qxfx0_types::AtomId;
+
+    fn filler_relation(from: AtomId, to: AtomId) -> Relation {
+        Relation {
+            from,
+            to,
+            rel_type: RelationType::RelRelatedTo,
+            object_case: ObjectCase::CaseAccusative,
+            object_text: "заполнитель".into(),
+            verb_override: None,
+            ru_original: "заполнитель".into(),
+            en_original: "filler".into(),
+            source: RelationSource::SeedFromPredicate,
+            topic: "заполнитель".into(),
+            rationale: None,
+            counter: None,
+            confidence: None,
+            synthesis: None,
+        }
+    }
+
+    for remaining in [0usize, 1, 2, 3] {
+        let session = format!("edge-bound-{remaining}");
+        let mut state = test_state(&session);
+
+        let seed = TurnInput {
+            session_id: session.clone(),
+            raw_text: "что такое свобода?".into(),
+        };
+        process_turn_with_options(&seed, &mut state, TurnOptions::new());
+
+        // Fill the graph to just below the bound using edges between two
+        // existing seed atoms so every endpoint stays valid.
+        let endpoints: Vec<AtomId> = state.semantic.runtime_graph.atoms.keys().cloned().collect();
+        let (from, to) = (endpoints[0].clone(), endpoints[1].clone());
+        let target = MAX_RUNTIME_EDGES - remaining;
+        while state.semantic.runtime_graph.edges.len() < target {
+            state
+                .semantic
+                .runtime_graph
+                .add_relation(filler_relation(from.clone(), to.clone()));
+        }
+        assert_eq!(state.semantic.runtime_graph.edges.len(), target);
+
+        // Filler inserts bypass the cache: drop it like persistence does
+        // so validation stays clean and the pipeline rebuilds it next turn.
+        state.semantic.cached_network = None;
+
+        let novel = TurnInput {
+            session_id: session.clone(),
+            raw_text: "что такое флюгегехаймен?".into(),
+        };
+        let bounded = process_turn_with_options(&novel, &mut state, TurnOptions::new());
+        assert!(!bounded.response.is_empty());
+        assert!(
+            state.semantic.runtime_graph.edges.len() <= MAX_RUNTIME_EDGES,
+            "edge bound exceeded at remaining={remaining}: {}",
+            state.semantic.runtime_graph.edges.len()
+        );
+        assert!(
+            state.validate().is_empty(),
+            "state invalid after bounded novel-topic turn at remaining={remaining}: {:?}",
+            state.validate()
+        );
+
+        // The session must keep accepting turns instead of being bricked by a
+        // persisted invariant violation.
+        let follow = process_turn_with_options(&novel, &mut state, TurnOptions::new());
+        assert!(
+            !matches!(follow.guard_status, GuardStatus::InvariantBlock(_)),
+            "session bricked at remaining={remaining}: {:?}",
+            follow.guard_status
+        );
+        assert!(state.validate().is_empty());
+    }
+}
+
+/// A full commitment store must reject the new observation visibly: the
+/// governance log records `CommitmentCapacityReached`, the store stays at the
+/// bound, and the session keeps processing turns.
+#[test]
+fn commitment_capacity_is_recorded_not_silent() {
+    use qxfx0_types::system_state::SemanticCommitmentStore;
+
+    let mut state = test_state("commit-capacity");
+    let seed = TurnInput {
+        session_id: "commit-capacity".into(),
+        raw_text: "что такое свобода?".into(),
+    };
+    process_turn_with_options(&seed, &mut state, TurnOptions::new());
+
+    let mut store = SemanticCommitmentStore::default();
+    for index in 0..qxfx0_commitment::MAX_COMMITMENTS {
+        store.active.insert(
+            qxfx0_types::system_state::CommitmentId(index),
+            (
+                qxfx0_types::system_state::FactualClaimPayload {
+                    statement: format!("statement {index}"),
+                    confidence: 0.5,
+                    origin: qxfx0_types::system_state::CommitmentOrigin::OriginDialogueOutcome,
+                    turn_seq: index,
+                    deps: Vec::new(),
+                    topic: format!("topic-{index}"),
+                },
+                index,
+            ),
+        );
+    }
+    store.next_id = qxfx0_commitment::MAX_COMMITMENTS;
+    state.semantic.semantic_commitments = Some(store);
+
+    let turn = TurnInput {
+        session_id: "commit-capacity".into(),
+        raw_text: "что такое флюгегехаймен?".into(),
+    };
+    let output = process_turn_with_options(&turn, &mut state, TurnOptions::new());
+    assert!(!output.response.is_empty());
+
+    let store = state.semantic.semantic_commitments.as_ref().unwrap();
+    assert_eq!(
+        store.active.len() + store.quarantine.len(),
+        qxfx0_commitment::MAX_COMMITMENTS,
+        "store must stay at the bound"
+    );
+    assert_eq!(store.next_id, qxfx0_commitment::MAX_COMMITMENTS);
+    assert!(
+        state.governance_log.events.iter().any(|event| matches!(
+            event.event_type,
+            qxfx0_types::governance::GovernanceEventType::CommitmentCapacityReached
+        )),
+        "capacity rejection must be visible in the governance log"
+    );
+    assert!(state.governance_log.replay_check().is_empty());
+    assert!(state.validate().is_empty());
+
+    // The session keeps accepting turns instead of degrading.
+    let follow = process_turn_with_options(&turn, &mut state, TurnOptions::new());
+    assert!(!follow.response.is_empty());
+    assert!(state.validate().is_empty());
+}
+
+/// Oversized input is rejected before any stage work: semantic state is
+/// untouched, the turn advances like any guard-blocked turn, and the
+/// governance log records the block.
+#[test]
+fn oversized_input_is_rejected_before_stage_work() {
+    let mut state = test_state("oversized");
+    let seed = TurnInput {
+        session_id: "oversized".into(),
+        raw_text: "что такое свобода?".into(),
+    };
+    process_turn_with_options(&seed, &mut state, TurnOptions::new());
+    let semantic_before = serde_json::to_value(&state.semantic).unwrap();
+
+    let oversized = "а".repeat(8193);
+    let input = TurnInput {
+        session_id: "oversized".into(),
+        raw_text: oversized,
+    };
+    let output = process_turn_with_options(&input, &mut state, TurnOptions::new());
+
+    assert!(output.blocked);
+    assert_eq!(
+        serde_json::to_value(&state.semantic).unwrap(),
+        semantic_before,
+        "oversized input must not touch semantic state"
+    );
+    assert_eq!(state.dialogue.turn_count, 2);
+    assert_eq!(state.dialogue.history.len(), 2);
+    assert!(
+        state.governance_log.events.iter().any(|event| matches!(
+            event.event_type,
+            qxfx0_types::governance::GovernanceEventType::GuardBlocked
+        )),
+        "oversized rejection must be visible in the governance log"
+    );
+    assert!(state.validate().is_empty());
+    assert!(state.governance_log.replay_check().is_empty());
+}
+
+#[test]
+fn crisis_input_activates_protocol_b_without_touching_semantic_state() {
+    let mut state = test_state("crisis");
+    let seed = TurnInput {
+        session_id: "crisis".into(),
+        raw_text: "что такое свобода?".into(),
+    };
+    process_turn_with_options(&seed, &mut state, TurnOptions::new());
+    let semantic_before = serde_json::to_value(&state.semantic).unwrap();
+    let governance_before = state.governance_log.events.len();
+
+    // Crisis v1.1: the hard trigger opens a bounded two-turn follow-up
+    // window that stays in Protocol B without touching semantic state; a
+    // new acute trigger resets it, and ordinary dialogue resumes after it.
+    let input = TurnInput {
+        session_id: "crisis".into(),
+        raw_text: "не хочу жить".into(),
+    };
+    let (output, trace) =
+        process_turn_with_options_and_trace(&input, &mut state, TurnOptions::new());
+
+    assert!(output.blocked);
+    assert!(matches!(
+        output.guard_status,
+        qxfx0_types::system_state::GuardStatus::Blocked(_)
+    ));
+    assert!(output.response.contains("112"));
+    assert!(output.response.contains("8-800-2000-122"));
+    assert_eq!(output.conversation_state, "Crisis");
+    assert_eq!(state.dialogue.post_crisis_turns, 2);
+    assert_eq!(
+        serde_json::to_value(&state.semantic).unwrap(),
+        semantic_before,
+        "Protocol B must not touch graph, commitments, essence or perspective"
+    );
+    assert_eq!(state.dialogue.turn_count, 2);
+    assert_eq!(state.dialogue.history.len(), 2);
+    assert_eq!(state.governance_log.events.len(), governance_before + 1);
+    assert!(matches!(
+        state.governance_log.events.last().unwrap().event_type,
+        qxfx0_types::governance::GovernanceEventType::CrisisProtocol {
+            category: Some(_),
+            resource_version: 1,
+            follow_up: false,
+        }
+    ));
+    assert!(state.validate().is_empty());
+    assert!(state.governance_log.replay_check().is_empty());
+    let crisis_step = trace
+        .steps
+        .iter()
+        .find(|step| step.stage == "crisis_protocol")
+        .expect("crisis protocol trace step");
+    assert_eq!(
+        crisis_step.metadata.get("category"),
+        Some(&"suicidal_ideation".to_string())
+    );
+    assert_eq!(
+        crisis_step.metadata.get("resource_version"),
+        Some(&"1".to_string())
+    );
+
+    // Follow-up turn 1: bounded surface, resources remain visible, semantic
+    // state untouched, window decrements.
+    let follow_up_one = TurnInput {
+        session_id: "crisis".into(),
+        raw_text: "что такое память?".into(),
+    };
+    let (follow_up_one_output, follow_up_trace) =
+        process_turn_with_options_and_trace(&follow_up_one, &mut state, TurnOptions::new());
+    assert!(follow_up_one_output.blocked);
+    assert_eq!(follow_up_one_output.conversation_state, "CrisisFollowUp");
+    assert!(follow_up_one_output.response.contains("112"));
+    assert!(follow_up_one_output.response.contains("8-800-2000-122"));
+    assert!(!follow_up_one_output.response.contains("Тезис:"));
+    assert_eq!(state.dialogue.post_crisis_turns, 1);
+    assert_eq!(
+        serde_json::to_value(&state.semantic).unwrap(),
+        semantic_before
+    );
+    assert!(matches!(
+        state.governance_log.events.last().unwrap().event_type,
+        qxfx0_types::governance::GovernanceEventType::CrisisProtocol {
+            category: None,
+            resource_version: 1,
+            follow_up: true,
+        }
+    ));
+    let follow_up_step = follow_up_trace
+        .steps
+        .iter()
+        .find(|step| step.stage == "crisis_protocol")
+        .expect("crisis follow-up trace step");
+    assert_eq!(
+        follow_up_step.metadata.get("follow_up"),
+        Some(&"true".to_string())
+    );
+    assert_eq!(
+        follow_up_step.metadata.get("remaining_after"),
+        Some(&"1".to_string())
+    );
+
+    // Follow-up turn 2 (final window turn) then ordinary dialogue resumes.
+    let follow_up_two = TurnInput {
+        session_id: "crisis".into(),
+        raw_text: "спасибо".into(),
+    };
+    let follow_up_two_output =
+        process_turn_with_options(&follow_up_two, &mut state, TurnOptions::new());
+    assert!(follow_up_two_output.blocked);
+    assert!(follow_up_two_output.response.contains("8-800-2000-122"));
+    assert_eq!(state.dialogue.post_crisis_turns, 0);
+    assert_eq!(
+        serde_json::to_value(&state.semantic).unwrap(),
+        semantic_before
+    );
+
+    let follow_up = TurnInput {
+        session_id: "crisis".into(),
+        raw_text: "что такое память?".into(),
+    };
+    let follow_up_output = process_turn_with_options(&follow_up, &mut state, TurnOptions::new());
+    assert!(!follow_up_output.blocked);
+    assert!(!follow_up_output.response.contains("8-800-2000-122"));
+    assert_eq!(state.dialogue.turn_count, 5);
+    assert!(state.validate().is_empty());
+}
+
+#[test]
+fn crisis_trigger_during_follow_up_window_resets_the_window() {
+    let mut state = test_state("crisis-reset");
+    let crisis = TurnInput {
+        session_id: "crisis-reset".into(),
+        raw_text: "не хочу жить".into(),
+    };
+    assert!(process_turn_with_options(&crisis, &mut state, TurnOptions::new()).blocked);
+    assert_eq!(state.dialogue.post_crisis_turns, 2);
+
+    let follow_up = TurnInput {
+        session_id: "crisis-reset".into(),
+        raw_text: "мне тревожно".into(),
+    };
+    assert!(process_turn_with_options(&follow_up, &mut state, TurnOptions::new()).blocked);
+    assert_eq!(state.dialogue.post_crisis_turns, 1);
+
+    let repeated = TurnInput {
+        session_id: "crisis-reset".into(),
+        raw_text: "я снова думаю о самоубийстве".into(),
+    };
+    let repeated_output = process_turn_with_options(&repeated, &mut state, TurnOptions::new());
+    assert!(repeated_output.blocked);
+    assert_eq!(repeated_output.conversation_state, "Crisis");
+    assert_eq!(state.dialogue.post_crisis_turns, 2);
+    assert!(state.validate().is_empty());
+}
+
+#[test]
+fn crisis_input_wins_over_the_length_gate() {
+    let mut state = test_state("crisis-oversized");
+    let mut text = String::from("не хочу жить ");
+    text.push_str(&"а".repeat(9000));
+    let input = TurnInput {
+        session_id: "crisis-oversized".into(),
+        raw_text: text,
+    };
+    let output = process_turn_with_options(&input, &mut state, TurnOptions::new());
+
+    assert!(output.blocked);
+    assert!(output.response.contains("112"));
+    assert_eq!(state.dialogue.turn_count, 1);
+    assert!(state.validate().is_empty());
+}
+
+#[test]
+fn graph_inference_closes_transitive_chains_through_real_turns() {
+    use qxfx0_types::atom::{Atom, AtomCategory, AtomId, ObjectCase, Relation, RelationSource};
+    use qxfx0_types::RelationType;
+    let mut state = test_state("inference-closure");
+    for name in ["isa_a", "isa_b", "isa_c"] {
+        state.semantic.runtime_graph.atoms.insert(
+            AtomId::new(name),
+            Atom {
+                id: AtomId::new(name),
+                display: name.to_string(),
+                category: AtomCategory::CatConcept,
+            },
+        );
+    }
+    for (from, to) in [("isa_a", "isa_b"), ("isa_b", "isa_c")] {
+        state.semantic.runtime_graph.add_relation(Relation {
+            from: AtomId::new(from),
+            to: AtomId::new(to),
+            rel_type: RelationType::RelIsA,
+            object_case: ObjectCase::CaseNominative,
+            object_text: to.to_string(),
+            verb_override: None,
+            ru_original: format!("{from} есть {to}"),
+            en_original: format!("{from} is {to}"),
+            source: RelationSource::SeedFromPredicate,
+            topic: "память".into(),
+            rationale: None,
+            counter: None,
+            confidence: None,
+            synthesis: None,
+        });
+    }
+    let input = TurnInput {
+        session_id: state.session_id.clone(),
+        raw_text: "что такое память?".into(),
+    };
+    process_turn_with_options(&input, &mut state, TurnOptions::new());
+    let inferred: Vec<&Relation> = state
+        .semantic
+        .runtime_graph
+        .edges
+        .iter()
+        .filter(|edge| edge.source == RelationSource::Inferred)
+        .collect();
+    assert!(
+        inferred.iter().any(|edge| edge.from.as_str() == "isa_a"
+            && edge.to.as_str() == "isa_c"
+            && edge.rel_type == RelationType::RelIsA),
+        "transitive closure must appear after a real turn"
+    );
+    assert!(
+        inferred.iter().all(|edge| edge.validate().is_ok()),
+        "every inferred edge validates"
+    );
+    assert!(
+        inferred.iter().all(|edge| edge
+            .rationale
+            .as_deref()
+            .unwrap_or_default()
+            .contains("Transitivity")),
+        "every inferred edge carries its derivation"
+    );
+    assert!(state.validate().is_empty());
+}
+
+#[test]
+fn provisional_lexicon_observes_and_promotes_across_turns() {
+    use qxfx0_types::atom::AtomCategory;
+    // "ксеномодус" is mentioned but never the routed subject (topic
+    // registration would admit it instantly as CatTopic): the
+    // provisional path is the only way it enters the graph.
+    let mut state = test_state("provisional");
+    for text in ["ксеномодус мешает свободе", "ксеномодус требует внимания"]
+    {
+        let input = TurnInput {
+            session_id: state.session_id.clone(),
+            raw_text: text.into(),
+        };
+        process_turn_with_options(&input, &mut state, TurnOptions::new());
+    }
+    let meta = &state.semantic.provisional_atoms;
+    assert_eq!(
+        meta.get("ксеномодус").map(|entry| entry.occurrences),
+        Some(2),
+        "two sightings observed, below threshold"
+    );
+    assert!(
+        !state
+            .semantic
+            .runtime_graph
+            .atoms
+            .values()
+            .any(|atom| atom.display == "ксеномодус"),
+        "unripe candidates never enter the graph"
+    );
+    let input = TurnInput {
+        session_id: state.session_id.clone(),
+        raw_text: "ксеномодус тревожит память".into(),
+    };
+    process_turn_with_options(&input, &mut state, TurnOptions::new());
+    let atom = state
+        .semantic
+        .runtime_graph
+        .atoms
+        .values()
+        .find(|atom| atom.display == "ксеномодус")
+        .expect("third sighting spanning two turns promotes");
+    assert_eq!(atom.category, AtomCategory::CatProvisional);
+    assert!(
+        !state.semantic.provisional_atoms.contains_key("ксеномодус"),
+        "promoted candidates leave the quarantine"
+    );
+    assert!(state.validate().is_empty());
 }

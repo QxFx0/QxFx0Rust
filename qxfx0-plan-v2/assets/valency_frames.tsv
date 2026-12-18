@@ -1,0 +1,70 @@
+# Valency frames for admitted relations (ADR-0034 §7).
+#
+# The plan says *which relation* is asserted. This lexicon says *which case the
+# head governs*. The linearizer computes the forms. Before this file the
+# government lived inside 127 template strings, so `{OBJ|acc}` had to be
+# rewritten per template and could disagree with itself.
+#
+# head_kind:
+#   finite    a finite verb; Russian present tense agrees in person and number
+#             but not in gender, so one surface serves every subject.
+#   agreeing  a short participle or short adjective; it agrees with the subject
+#             in gender and number, so four forms are required.
+#             `head_forms` is masc,fem,neut,plur in that fixed order.
+#
+# complement:
+#   none          the head takes no complement          (время необратимо)
+#   direct:CASE   bare case government                  (требует + gen)
+#   prep:P:CASE   preposition plus case                 (зависит от + gen)
+#   uninflected   an infinitive phrase or predicate      (может + inf)
+#                 nominal, carried verbatim
+#
+# head_lemma + conjugation:
+#   finite3         the surface must equal the f3sg derived from head_lemma
+#                   through the embedded verb lexicon; every person of the
+#                   paradigm is addressable via conjugated_head().
+#   agreeing_short  the four forms must equal the short cells of head_lemma in
+#                   the embedded adjective lexicon.
+#   pinned          no derivable paradigm: copulas («это»), and short
+#                   participles («направлен», «связана») — passive participles
+#                   of направить/связать that the lexicons do not materialize
+#                   as adjective short cells. Honestly labeled rather than
+#                   silently trusted.
+#
+# Three legacy relation ids — napravlena, svyazan, neobratimo — encode a
+# subject gender in the identifier itself, which is why the same relation could
+# not be reused for a subject of another gender. The lemma and its four forms
+# live here instead; the identifiers are kept for corpus compatibility.
+relation_id	head_kind	head_forms	complement	head_lemma	conjugation
+eto	finite	это	direct:nom	—	pinned
+eto_neobhodimost	finite	— это необходимость	uninflected	—	pinned
+kontrastiruet	finite	контрастирует	prep:с:ins	контрастировать	finite3
+mozhet	finite	может	uninflected	мочь	finite3
+napravlena	agreeing	направлен,направлена,направлено,направлены	prep:на:acc	направить	pinned
+napravlyaet	finite	направляет	direct:acc	направлять	finite3
+neobratimo	agreeing	необратим,необратима,необратимо,необратимы	none	необратимый	agreeing_short
+oboznachaet	finite	обозначает	direct:acc	обозначать	finite3
+otlichaetsya	finite	отличается	prep:от:gen	отличаться	finite3
+oznachaet	finite	означает	direct:acc	означать	finite3
+podderzhivaet	finite	поддерживает	direct:acc	поддерживать	finite3
+predpisyvaet	finite	предписывает	direct:acc	предписывать	finite3
+predpolagaet	finite	предполагает	direct:acc	предполагать	finite3
+pretenduet	finite	претендует	prep:на:acc	претендовать	finite3
+stroitsya	finite	строится	prep:через:acc	строиться	finite3
+svyazan	agreeing	связан,связана,связано,связаны	prep:с:ins	связать	pinned
+trebuet	finite	требует	direct:gen	требовать	finite3
+vosstanavlivaet	finite	восстанавливает	direct:acc	восстанавливать	finite3
+vyrazhaet	finite	выражает	direct:acc	выражать	finite3
+vyzyvaet	finite	вызывает	direct:acc	вызывать	finite3
+zavisit	finite	зависит	prep:от:gen	зависеть	finite3
+opredelyaet	finite	определяет	direct:acc	определять	finite3
+orientiruet	finite	ориентирует	direct:acc	ориентировать	finite3
+otkryvaet	finite	открывает	direct:acc	открывать	finite3
+podtverzhdaet	finite	подтверждает	direct:acc	подтверждать	finite3
+preodolevaet	finite	преодолевает	direct:acc	преодолевать	finite3
+ustanavlivaet	finite	устанавливает	direct:acc	устанавливать	finite3
+prinimaetsya	finite	принимается	prep:без:gen	приниматься	finite3
+formalizuet	finite	формализует	direct:acc	формализовать	finite3
+razrushaet	finite	разрушает	direct:acc	разрушать	finite3
+vklyuchaet	finite	включает	direct:acc	включать	finite3
+strukturiruet	finite	структурирует	direct:acc	структурировать	finite3

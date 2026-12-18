@@ -25,6 +25,15 @@ pub struct PipelineTrace {
     pub steps: Vec<TraceStep>,
     /// Optional authority evidence kept outside persisted session state.
     pub authority_receipt: Option<serde_json::Value>,
+    /// Private thesis catalog observation evidence. This field is absent from
+    /// the default schema and never enters persisted session state.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thesis_observation_receipt: Option<qxfx0_types::ThesisObservationReceipt>,
+    /// ADR-0043 U2: the V2 subject-core shadow advance of the turn. Same
+    /// discipline as the thesis receipt — absent from the default schema,
+    /// outside persisted session state, outside the replay signature.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub essence_advance: Option<qxfx0_self_v2::EssenceAdvanceTrace>,
     /// Optional Debate Core evidence. It is excluded from state and replay steps.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub debate_receipt: Option<qxfx0_types::DebateObservationReceipt>,
@@ -56,6 +65,8 @@ impl PipelineTrace {
             request_id: request_id.to_string(),
             steps: Vec::new(),
             authority_receipt: None,
+            thesis_observation_receipt: None,
+            essence_advance: None,
             debate_receipt: None,
             user_argument_receipt: None,
             authority_guard_classification: None,
@@ -93,6 +104,22 @@ impl PipelineTrace {
         self.authority_receipt =
             Some(serde_json::to_value(receipt).map_err(|error| error.to_string())?);
         Ok(())
+    }
+
+    pub fn set_thesis_observation_receipt(
+        &mut self,
+        receipt: qxfx0_types::ThesisObservationReceipt,
+    ) -> Result<(), qxfx0_types::ThesisObservationValidationError> {
+        receipt.validate()?;
+        self.thesis_observation_receipt = Some(receipt);
+        Ok(())
+    }
+
+    /// Record the V2 subject-core shadow advance (ADR-0043 U2). Pure
+    /// observation: no validation gate because the summary is evidence, not
+    /// an authority decision.
+    pub fn record_essence_advance(&mut self, advance: qxfx0_self_v2::EssenceAdvanceTrace) {
+        self.essence_advance = Some(advance);
     }
 
     pub fn set_debate_receipt(
@@ -179,7 +206,17 @@ impl PipelineTrace {
 /// persistent maps use ordered containers, so equal state serializes to the
 /// same bytes across fresh processes and Rust releases.
 pub fn calculate_stable_digest<T: Serialize + ?Sized>(data: &T) -> Result<String, String> {
-    let encoded = serde_json::to_vec(data).map_err(|error| error.to_string())?;
+    let encoded = match serde_json::to_vec(data) {
+        Ok(encoded) => encoded,
+        Err(error) => {
+            // Digest failures degrade replay evidence to placeholders. They
+            // are not expected for the deterministic types that reach this
+            // function, so they are logged loudly instead of passing
+            // silently through every trace step.
+            tracing::error!("stable digest serialization failed: {error}");
+            return Err(error.to_string());
+        }
+    };
     let digest = Sha256::digest(encoded);
     Ok(format!("{digest:x}"))
 }
@@ -239,31 +276,22 @@ mod tests {
     }
 
     #[test]
-    fn replay_signature_ignores_duration() {
-        let mut a = PipelineTrace::new("a");
-        let mut b = PipelineTrace::new("b");
-        a.record_step(
-            "prepare",
-            "in".into(),
-            "out".into(),
-            std::time::Duration::from_nanos(1),
-            BTreeMap::new(),
-        );
-        b.record_step(
-            "prepare",
-            "in".into(),
-            "out".into(),
-            std::time::Duration::from_secs(1),
-            BTreeMap::new(),
-        );
-        assert_eq!(a.replay_signature(), b.replay_signature());
+    fn default_trace_schema_omits_thesis_observation() {
+        let encoded = serde_json::to_value(PipelineTrace::new("default")).unwrap();
+        assert!(encoded.get("thesis_observation_receipt").is_none());
     }
 
     #[test]
-    fn authority_evidence_does_not_change_replay_signature() {
-        let mut trace = PipelineTrace::new("authority");
+    fn default_trace_schema_omits_essence_advance() {
+        let encoded = serde_json::to_value(PipelineTrace::new("default")).unwrap();
+        assert!(encoded.get("essence_advance").is_none());
+    }
+
+    #[test]
+    fn essence_advance_evidence_does_not_change_replay_signature() {
+        let mut trace = PipelineTrace::new("essence-v2");
         trace.record_step(
-            "render",
+            "finalize",
             "in".into(),
             "out".into(),
             std::time::Duration::ZERO,
@@ -274,8 +302,11 @@ mod tests {
             .into_iter()
             .map(|(stage, input, output)| (stage.to_owned(), input.to_owned(), output.to_owned()))
             .collect::<Vec<_>>();
-        trace.authority_receipt = Some(serde_json::json!({"authority": "Canary"}));
-        trace.set_authority_guard_classification("v2_successfully_emitted");
+        trace.record_essence_advance(qxfx0_self_v2::EssenceAdvanceTrace {
+            angst_level: 0.2,
+            conatus_scalar: 9.9,
+            ..qxfx0_self_v2::EssenceAdvanceTrace::default()
+        });
         assert_eq!(
             trace
                 .replay_signature()
@@ -288,6 +319,8 @@ mod tests {
                 .collect::<Vec<_>>(),
             expected
         );
+        let encoded = serde_json::to_value(&trace).unwrap();
+        assert!(encoded.get("essence_advance").is_some());
     }
 
     #[test]
@@ -399,5 +432,104 @@ mod tests {
             Err(qxfx0_types::DebateValidationError::DigestMismatch)
         );
         assert!(trace.debate_receipt.is_none());
+    }
+
+    #[test]
+    fn replay_signature_ignores_duration() {
+        let mut a = PipelineTrace::new("a");
+        let mut b = PipelineTrace::new("b");
+        a.record_step(
+            "prepare",
+            "in".into(),
+            "out".into(),
+            std::time::Duration::from_nanos(1),
+            BTreeMap::new(),
+        );
+        b.record_step(
+            "prepare",
+            "in".into(),
+            "out".into(),
+            std::time::Duration::from_secs(1),
+            BTreeMap::new(),
+        );
+        assert_eq!(a.replay_signature(), b.replay_signature());
+    }
+
+    #[test]
+    fn authority_evidence_does_not_change_replay_signature() {
+        let mut trace = PipelineTrace::new("authority");
+        trace.record_step(
+            "render",
+            "in".into(),
+            "out".into(),
+            std::time::Duration::ZERO,
+            BTreeMap::new(),
+        );
+        let expected = trace
+            .replay_signature()
+            .into_iter()
+            .map(|(stage, input, output)| (stage.to_owned(), input.to_owned(), output.to_owned()))
+            .collect::<Vec<_>>();
+        trace.authority_receipt = Some(serde_json::json!({"authority": "Canary"}));
+        trace.set_authority_guard_classification("v2_successfully_emitted");
+        assert_eq!(
+            trace
+                .replay_signature()
+                .into_iter()
+                .map(|(stage, input, output)| (
+                    stage.to_owned(),
+                    input.to_owned(),
+                    output.to_owned()
+                ))
+                .collect::<Vec<_>>(),
+            expected
+        );
+    }
+
+    #[test]
+    fn thesis_observation_evidence_does_not_change_replay_signature() {
+        let mut trace = PipelineTrace::new("thesis");
+        trace.record_step(
+            "render",
+            "in".into(),
+            "out".into(),
+            std::time::Duration::ZERO,
+            BTreeMap::new(),
+        );
+        let expected = trace
+            .replay_signature()
+            .into_iter()
+            .map(|(stage, input, output)| (stage.to_owned(), input.to_owned(), output.to_owned()))
+            .collect::<Vec<_>>();
+        trace
+            .set_thesis_observation_receipt(
+                qxfx0_types::ThesisObservationReceipt::new(
+                    qxfx0_types::ThesisObservationOutcome::NoAuditedPlan,
+                    0,
+                    qxfx0_types::calculate_thesis_observation_turn_binding(
+                        "private-session",
+                        0,
+                        "private-input",
+                    ),
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        assert_eq!(
+            trace
+                .replay_signature()
+                .into_iter()
+                .map(|(stage, input, output)| (
+                    stage.to_owned(),
+                    input.to_owned(),
+                    output.to_owned()
+                ))
+                .collect::<Vec<_>>(),
+            expected
+        );
     }
 }

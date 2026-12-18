@@ -4,10 +4,10 @@
 //! remains authoritative until a later change makes it render these plans.
 
 use qxfx0_pipeline::{
-    process_turn, process_turn_with_renderer, process_turn_with_trace,
-    process_turn_with_trace_and_renderer, RendererAuthority, TurnInput,
+    process_turn_with_options, process_turn_with_options_and_trace, EssenceAblation,
+    RendererAuthority, TurnInput, TurnOptions,
 };
-use qxfx0_semantic::{argued_topic_registry, FallbackReason};
+use qxfx0_semantic::argued_topic_registry;
 use qxfx0_types::system_state::SystemState;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -102,7 +102,14 @@ fn expected_audited_surface(topic: &qxfx0_semantic::ArguedTopic) -> String {
     if let Some(consequence) = topic.consequence() {
         sentences.push(labeled_sentence("Следствие", consequence.surface()));
     }
-    sentences.push("Проверка: верно ли это?".into());
+    sentences.push(format!(
+        "Проверка: верно ли, что {}?",
+        topic
+            .thesis()
+            .surface()
+            .trim()
+            .trim_end_matches(['.', '!', '?'])
+    ));
     sentences.join(" ")
 }
 
@@ -129,12 +136,13 @@ fn assert_structural_plan(
     let expected = registry
         .get(case.topic)
         .unwrap_or_else(|| panic!("fixture topic '{}' must be admitted", case.topic));
-    let (output, trace) = process_turn_with_trace(
+    let (output, trace) = process_turn_with_options_and_trace(
         &TurnInput {
             session_id: session_id.into(),
             raw_text: case.prompt.into(),
         },
         state,
+        TurnOptions::new().with_renderer(RendererAuthority::LegacyShadow),
     );
     let metadata = plan_metadata(&trace);
     let expected_predicates = expected_predicates(expected);
@@ -255,8 +263,8 @@ fn audited_v1_fixture_matches_the_admission_boundary() {
         .map(|topic| topic.topic().as_str())
         .collect::<BTreeSet<_>>();
 
-    assert_eq!(cases.len(), 30);
-    assert_eq!(fixture_topics.len(), 30);
+    assert_eq!(cases.len(), 141);
+    assert_eq!(fixture_topics.len(), 141);
     assert_eq!(fixture_topics, admitted_topics);
 }
 
@@ -270,7 +278,7 @@ fn audited_v1_structural_gate_passes_in_fresh_sessions() {
 }
 
 #[test]
-fn audited_v1_structural_gate_passes_in_one_thirty_turn_session() {
+fn audited_v1_structural_gate_passes_in_one_hundred_forty_one_turn_session() {
     let session_id = "structural-long-session";
     let mut state = test_state(session_id);
 
@@ -278,39 +286,29 @@ fn audited_v1_structural_gate_passes_in_one_thirty_turn_session() {
         assert_structural_plan(case, &mut state, session_id, turn + 1);
     }
 
-    assert_eq!(state.dialogue.turn_count, 30);
-    assert_eq!(state.dialogue.history.len(), 30);
+    assert_eq!(state.dialogue.turn_count, 141);
+    assert_eq!(state.dialogue.history.len(), 141);
 }
 
 #[test]
-fn recognized_but_unadmitted_topic_keeps_an_explicit_fallback_reason() {
-    let session_id = "structural-unadmitted";
-    let mut state = test_state(session_id);
-    let (output, trace) = process_turn_with_trace(
-        &TurnInput {
-            session_id: session_id.into(),
-            raw_text: "что такое знание?".into(),
-        },
-        &mut state,
-    );
-    let metadata = plan_metadata(&trace);
-
-    assert!(
-        !output.blocked,
-        "legacy renderer remains active during shadow mode"
-    );
-    assert_eq!(
-        metadata.get("plan_outcome").map(String::as_str),
-        Some("fallback")
-    );
-    assert_eq!(
-        metadata.get("fallback_reason").map(String::as_str),
-        Some(FallbackReason::NoAdmissiblePredicate.as_str())
-    );
-    assert_eq!(
-        metadata.get("plan_topic").map(String::as_str),
-        Some("знание")
-    );
+fn admission_boundary_is_closed_over_recognized_topics() {
+    // Full coverage: fixture, registry and recognition coincide, so the
+    // recognized-but-unadmitted fallback is unreachable. Unknown topics
+    // still fall back (covered by the unknown-topic unit test).
+    let cases = corpus_cases();
+    let fixture_topics = cases.iter().map(|case| case.topic).collect::<BTreeSet<_>>();
+    let admitted_topics = argued_topic_registry()
+        .unwrap()
+        .topics()
+        .map(|topic| topic.topic().as_str())
+        .collect::<BTreeSet<_>>();
+    assert_eq!(fixture_topics, admitted_topics);
+    for topic in qxfx0_semantic::COVERED_TOPICS {
+        assert!(
+            admitted_topics.contains(topic),
+            "recognized topic '{topic}' must be admitted"
+        );
+    }
 }
 
 fn assert_plan_renderer_surface(
@@ -323,13 +321,13 @@ fn assert_plan_renderer_surface(
         .unwrap()
         .get(case.topic)
         .unwrap_or_else(|| panic!("fixture topic '{}' must be admitted", case.topic));
-    let (output, trace) = process_turn_with_trace_and_renderer(
+    let (output, trace) = process_turn_with_options_and_trace(
         &TurnInput {
             session_id: session_id.into(),
             raw_text: case.prompt.into(),
         },
         state,
-        RendererAuthority::AuditedPlan,
+        TurnOptions::new().with_renderer(RendererAuthority::AuditedPlan),
     );
     let render = render_metadata(&trace);
 
@@ -375,7 +373,7 @@ fn audited_plan_renderer_passes_surface_gate_in_fresh_sessions() {
 }
 
 #[test]
-fn audited_plan_renderer_passes_surface_gate_in_one_thirty_turn_session() {
+fn audited_plan_renderer_passes_surface_gate_in_one_hundred_forty_one_turn_session() {
     let session_id = "surface-long-session";
     let mut state = test_state(session_id);
 
@@ -383,20 +381,21 @@ fn audited_plan_renderer_passes_surface_gate_in_one_thirty_turn_session() {
         assert_plan_renderer_surface(case, &mut state, session_id, turn + 1);
     }
 
-    assert_eq!(state.dialogue.turn_count, 30);
-    assert_eq!(state.dialogue.history.len(), 30);
+    assert_eq!(state.dialogue.turn_count, 141);
+    assert_eq!(state.dialogue.history.len(), 141);
 }
 
 #[test]
 fn shadow_mode_compares_plan_surface_without_changing_legacy_output() {
     let session_id = "surface-shadow";
     let mut state = test_state(session_id);
-    let (_, trace) = process_turn_with_trace(
+    let (_, trace) = process_turn_with_options_and_trace(
         &TurnInput {
             session_id: session_id.into(),
             raw_text: "что такое свобода?".into(),
         },
         &mut state,
+        TurnOptions::new().with_renderer(RendererAuthority::LegacyShadow),
     );
     let render = render_metadata(&trace);
 
@@ -423,7 +422,6 @@ fn shadow_mode_compares_plan_surface_without_changing_legacy_output() {
 #[test]
 fn audited_plan_flag_keeps_fallback_and_external_routes_on_legacy_contracts() {
     for (name, prompt) in [
-        ("unadmitted", "что такое знание?"),
         ("greeting", "привет"),
         ("purpose", "в чём функция стола?"),
         ("world-cause", "почему небо голубое?"),
@@ -436,17 +434,201 @@ fn audited_plan_flag_keeps_fallback_and_external_routes_on_legacy_contracts() {
             session_id: baseline_session,
             raw_text: prompt.into(),
         };
-        let baseline_output = process_turn(&input, &mut baseline);
-        let flagged_output = process_turn_with_renderer(
+        let baseline_output = process_turn_with_options(&input, &mut baseline, TurnOptions::new());
+        let flagged_output = process_turn_with_options(
             &TurnInput {
                 session_id: flagged_session,
                 raw_text: prompt.into(),
             },
             &mut flagged,
-            RendererAuthority::AuditedPlan,
+            TurnOptions::new().with_renderer(RendererAuthority::AuditedPlan),
         );
 
         assert_eq!(flagged_output.response, baseline_output.response, "{name}");
         assert_eq!(flagged_output.blocked, baseline_output.blocked, "{name}");
     }
+}
+
+/// ADR-0043 U2 shadow gate over the audited corpus: the V2 subject core
+/// advances on every corpus turn — witnesses accumulate in
+/// `semantic.essence_v2`, the pipeline trace records the advance — while
+/// visible behaviour stays byte-identical to the B2 ablated control arm
+/// (`CommitDisabled`), and the non-observational state stays parity-equal.
+#[test]
+fn essence_v2_shadow_advances_without_changing_visible_behaviour() {
+    for (turn, case) in corpus_cases().into_iter().enumerate() {
+        let session_id = format!("essence-v2-fresh-{turn}");
+        let mut enabled_state = test_state(&session_id);
+        let mut ablated_state = test_state(&session_id);
+        let input_for = |session_id: String| TurnInput {
+            session_id,
+            raw_text: case.prompt.into(),
+        };
+
+        let (enabled_output, enabled_trace) = process_turn_with_options_and_trace(
+            &input_for(session_id.clone()),
+            &mut enabled_state,
+            TurnOptions::new(),
+        );
+        let (ablated_output, _ablated_trace) = process_turn_with_options_and_trace(
+            &input_for(session_id.clone()),
+            &mut ablated_state,
+            TurnOptions::new().with_essence_v2_ablation(EssenceAblation::CommitDisabled),
+        );
+
+        assert_eq!(
+            enabled_output.response, ablated_output.response,
+            "{}: ablation must not change the response",
+            case.topic
+        );
+        assert_eq!(
+            enabled_output.family, ablated_output.family,
+            "{}: ablation must not change routing",
+            case.topic
+        );
+        assert_eq!(
+            enabled_output.blocked, ablated_output.blocked,
+            "{}: ablation must not change the guard verdict",
+            case.topic
+        );
+        assert!(
+            qxfx0_pipeline::response_plan_v2_state_parity(&enabled_state, &ablated_state),
+            "{}: ablation must not change non-observational state",
+            case.topic
+        );
+        // The shadow really computes and persists in both arms: witnessing
+        // continues under ablation; only the commitment differs.
+        assert!(
+            enabled_trace.essence_advance.is_some(),
+            "{}: the advance must be replay-visible",
+            case.topic
+        );
+        // ADR-0043 U3: the canonical salience controller verdict rides the
+        // same shadow trace on every turn, still with no visible effect.
+        assert!(
+            enabled_trace
+                .essence_advance
+                .as_ref()
+                .is_some_and(|advance| advance.self_verdict.is_some()),
+            "{}: the self verdict must be replay-visible",
+            case.topic
+        );
+        // ADR-0043 U3: the structural self-blanket persists for the next
+        // turn's transition check, and the corpus sessions are healthy — the
+        // violation list is empty as a *checked* fact, not an assumption.
+        assert!(
+            enabled_trace
+                .essence_advance
+                .as_ref()
+                .is_some_and(|advance| advance.blanket_violations.is_empty()),
+            "{}: a clean corpus session must report no blanket rupture",
+            case.topic
+        );
+        assert!(
+            enabled_state.semantic.essence_v2.is_some(),
+            "{}: the trajectory must persist in state",
+            case.topic
+        );
+        // ADR-0043 U3: the canonical deliberation ladder reconciles over the
+        // salience verdict on every turn and honestly records the V1 family
+        // it shadowed — the applied-vs-reconciled comparison that measures
+        // flip-readiness — while routing stays byte-identical to the
+        // ablated arm (asserted above).
+        let shadow = enabled_trace
+            .essence_advance
+            .as_ref()
+            .and_then(|advance| advance.deliberation_shadow.as_ref())
+            .unwrap_or_else(|| {
+                panic!(
+                    "{}: the deliberation shadow must be replay-visible",
+                    case.topic
+                )
+            });
+        assert_eq!(
+            shadow.applied_family, enabled_output.family,
+            "{}: the shadow must record the applied V1 family",
+            case.topic
+        );
+        assert_eq!(
+            shadow.applied_family, ablated_output.family,
+            "{}: the reconciled family must not have altered routing",
+            case.topic
+        );
+        assert!(
+            enabled_state.semantic.blanket_v2.is_some(),
+            "{}: the blanket record must persist for the transition check",
+            case.topic
+        );
+        assert!(
+            ablated_state.semantic.essence_v2.is_some(),
+            "{}: the ablated arm still witnesses",
+            case.topic
+        );
+    }
+}
+
+/// The V2 shadow trajectory must survive the state round-trip (each
+/// `qxfx0 turn` is a fresh process: the trajectory lives only if the
+/// serialized form carries it), and pre-U2 snapshots without the field
+/// must keep loading.
+#[test]
+fn essence_v2_trajectory_survives_state_serialization() {
+    let session_id = "essence-v2-long-session";
+    let mut state = test_state(session_id);
+
+    for case in corpus_cases() {
+        let (output, trace) = process_turn_with_options_and_trace(
+            &TurnInput {
+                session_id: session_id.into(),
+                raw_text: case.prompt.into(),
+            },
+            &mut state,
+            TurnOptions::new(),
+        );
+        assert!(!output.blocked, "{}", case.topic);
+        assert!(
+            trace.essence_advance.is_some(),
+            "{}: every successful turn advances the shadow",
+            case.topic
+        );
+    }
+    assert!(state.semantic.essence_v2.is_some());
+    assert!(state.semantic.blanket_v2.is_some());
+
+    let serialized = serde_json::to_value(&state).expect("state serializes");
+    let deserialized: SystemState = serde_json::from_value(serialized).expect("state round-trips");
+    assert!(
+        deserialized.semantic.essence_v2.is_some(),
+        "the shadow trajectory must survive serialization"
+    );
+    assert_eq!(
+        deserialized.semantic.blanket_v2, state.semantic.blanket_v2,
+        "the blanket record must survive serialization byte-exactly"
+    );
+
+    let mut legacy = serde_json::to_value(&state).expect("state serializes");
+    legacy
+        .get_mut("semantic")
+        .and_then(|semantic| semantic.as_object_mut())
+        .expect("semantic state is an object")
+        .remove("essence_v2");
+    let legacy_state: SystemState =
+        serde_json::from_value(legacy).expect("pre-U2 snapshots keep loading");
+    assert!(legacy_state.semantic.essence_v2.is_none());
+
+    let mut legacy = serde_json::to_value(&state).expect("state serializes");
+    legacy
+        .get_mut("semantic")
+        .and_then(|semantic| semantic.as_object_mut())
+        .expect("semantic state is an object")
+        .remove("essence_v2");
+    legacy
+        .get_mut("semantic")
+        .and_then(|semantic| semantic.as_object_mut())
+        .expect("semantic state is an object")
+        .remove("blanket_v2");
+    let legacy_state: SystemState =
+        serde_json::from_value(legacy).expect("pre-U2 snapshots keep loading");
+    assert!(legacy_state.semantic.essence_v2.is_none());
+    assert!(legacy_state.semantic.blanket_v2.is_none());
 }
