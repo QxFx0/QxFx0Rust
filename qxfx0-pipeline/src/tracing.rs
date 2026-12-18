@@ -34,6 +34,13 @@ pub struct PipelineTrace {
     /// outside persisted session state, outside the replay signature.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub essence_advance: Option<qxfx0_self_v2::EssenceAdvanceTrace>,
+    /// Optional Debate Core evidence. It is excluded from state and replay steps.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub debate_receipt: Option<qxfx0_types::DebateObservationReceipt>,
+    /// Optional User Argument Parsing evidence. It is excluded from state and
+    /// replay steps and contains no raw user text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub user_argument_receipt: Option<qxfx0_types::UserArgumentParseReceipt>,
     /// Final authority/guard boundary result, including turns denied before a
     /// receipt could be created.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -60,6 +67,8 @@ impl PipelineTrace {
             authority_receipt: None,
             thesis_observation_receipt: None,
             essence_advance: None,
+            debate_receipt: None,
+            user_argument_receipt: None,
             authority_guard_classification: None,
             authority_case_id: None,
             authority_input_class: None,
@@ -111,6 +120,24 @@ impl PipelineTrace {
     /// an authority decision.
     pub fn record_essence_advance(&mut self, advance: qxfx0_self_v2::EssenceAdvanceTrace) {
         self.essence_advance = Some(advance);
+    }
+
+    pub fn set_debate_receipt(
+        &mut self,
+        receipt: qxfx0_types::DebateObservationReceipt,
+    ) -> Result<(), qxfx0_types::DebateValidationError> {
+        receipt.validate()?;
+        self.debate_receipt = Some(receipt);
+        Ok(())
+    }
+
+    pub fn set_user_argument_receipt(
+        &mut self,
+        receipt: qxfx0_types::UserArgumentParseReceipt,
+    ) -> Result<(), qxfx0_types::UserArgumentValidationError> {
+        receipt.validate()?;
+        self.user_argument_receipt = Some(receipt);
+        Ok(())
     }
 
     pub fn set_authority_guard_classification(&mut self, classification: &str) {
@@ -294,6 +321,117 @@ mod tests {
         );
         let encoded = serde_json::to_value(&trace).unwrap();
         assert!(encoded.get("essence_advance").is_some());
+    }
+
+    #[test]
+    fn default_trace_schema_omits_debate_receipt() {
+        let encoded = serde_json::to_value(PipelineTrace::new("default")).unwrap();
+        assert!(encoded.get("debate_receipt").is_none());
+        assert!(encoded.get("user_argument_receipt").is_none());
+    }
+
+    #[test]
+    fn debate_receipt_does_not_change_replay_signature() {
+        let mut trace = PipelineTrace::new("debate");
+        trace.record_step(
+            "plan_shadow",
+            "in".into(),
+            "out".into(),
+            std::time::Duration::ZERO,
+            BTreeMap::new(),
+        );
+        let expected = trace
+            .replay_signature()
+            .into_iter()
+            .map(|(stage, input, output)| (stage.to_owned(), input.to_owned(), output.to_owned()))
+            .collect::<Vec<_>>();
+        trace
+            .set_debate_receipt(
+                qxfx0_types::DebateObservationReceipt::new(
+                    "no_topic".into(),
+                    qxfx0_types::DebateMove::Other,
+                    vec![],
+                    vec![],
+                    vec![],
+                    vec![],
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        assert_eq!(
+            trace
+                .replay_signature()
+                .into_iter()
+                .map(|(stage, input, output)| (
+                    stage.to_owned(),
+                    input.to_owned(),
+                    output.to_owned()
+                ))
+                .collect::<Vec<_>>(),
+            expected
+        );
+    }
+
+    #[test]
+    fn user_argument_receipt_does_not_change_replay_signature() {
+        let mut trace = PipelineTrace::new("user-argument");
+        trace.record_step(
+            "plan_shadow",
+            "in".into(),
+            "out".into(),
+            std::time::Duration::ZERO,
+            BTreeMap::new(),
+        );
+        let expected = trace
+            .replay_signature()
+            .into_iter()
+            .map(|(stage, input, output)| (stage.to_owned(), input.to_owned(), output.to_owned()))
+            .collect::<Vec<_>>();
+        let omission = qxfx0_types::ParseOmission::new(
+            qxfx0_types::ParseOmissionReason::InsufficientEvidence,
+            None,
+        )
+        .unwrap();
+        let receipt = qxfx0_types::UserArgumentParseReceipt::new(
+            qxfx0_types::ParseDisposition::Abstained,
+            vec![],
+            vec![],
+            vec![omission],
+        )
+        .unwrap();
+        trace.set_user_argument_receipt(receipt).unwrap();
+        assert_eq!(
+            trace
+                .replay_signature()
+                .into_iter()
+                .map(|(stage, input, output)| (
+                    stage.to_owned(),
+                    input.to_owned(),
+                    output.to_owned()
+                ))
+                .collect::<Vec<_>>(),
+            expected
+        );
+    }
+
+    #[test]
+    fn debate_receipt_setter_rejects_mutated_receipts() {
+        let mut receipt = qxfx0_types::DebateObservationReceipt::new(
+            "no_topic".into(),
+            qxfx0_types::DebateMove::Other,
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+        )
+        .unwrap();
+        receipt.topic_id = "tampered".into();
+        let mut trace = PipelineTrace::new("debate");
+        assert_eq!(
+            trace.set_debate_receipt(receipt),
+            Err(qxfx0_types::DebateValidationError::DigestMismatch)
+        );
+        assert!(trace.debate_receipt.is_none());
     }
 
     #[test]

@@ -9,6 +9,8 @@
 *.log
 .forge/
 .agent2048/
+__pycache__/
+*.pyc
 
 # Derived morphology blobs (regenerable from tracked lexeme sources;
 # see qxfx0-morphology/build.rs and AGENTS.md). Never track: each content

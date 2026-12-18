@@ -2,6 +2,7 @@ pub mod anomaly;
 pub mod atom;
 pub mod catalog;
 pub mod cognitive;
+pub mod debate;
 pub mod evidence;
 pub mod fact;
 pub mod field;
@@ -22,6 +23,7 @@ pub mod stance_authority;
 pub mod system_state;
 pub mod thesis;
 pub mod thesis_observation;
+pub mod user_argument;
 
 pub use anomaly::AnomalyEvidence;
 pub use atom::{
@@ -33,6 +35,11 @@ pub use catalog::{
     PackTrustTier, CATALOG_SCHEMA_VERSION, MAX_CATALOG_PACKS,
 };
 pub use cognitive::{DoubtDriver, DoubtInput, DoubtRoute, DoubtScore, EpisodicEvent, EpisodicKind};
+pub use debate::{
+    ArgumentEdge, ArgumentEdgeKind, ArgumentNode, ArgumentNodeKind, DebateEvidenceRef, DebateMove,
+    DebateObservationReceipt, DebateParticipant, DebateValidationError, LedgerEntry,
+    PositionPolarity, RubricAssessment, RubricDimension, RubricScore, DEBATE_OBSERVATION_VERSION,
+};
 pub use evidence::{
     sorted_evidence_set_digest, AssessmentId, BasisPoints, ConfidenceAssessment, EvidenceDigest,
     EvidenceId, EvidenceKind, EvidenceRecord, EvidenceTypeError, SourceId, ThesisEvidenceLink,
@@ -83,4 +90,12 @@ pub use thesis::{
 pub use thesis_observation::{
     calculate_thesis_observation_turn_binding, ThesisObservationOutcome, ThesisObservationReceipt,
     ThesisObservationValidationError, THESIS_OBSERVATION_VERSION,
+};
+pub use user_argument::{
+    ArgumentObject, ArgumentPolarity, ArgumentPredicate, ArgumentRelation, ArgumentRelationId,
+    ArgumentRelationKind, ArgumentSourceClass, ArgumentSpanDigest, ArgumentSpanDigestScope,
+    ArgumentSubject, CanonicalArgumentTopicId, NormalizedArgumentProposition, ParseConfidence,
+    ParseDisposition, ParseOmission, ParseOmissionReason, ParserRuleId, UserArgumentNode,
+    UserArgumentNodeId, UserArgumentParseReceipt, UserArgumentValidationError, UserClaim,
+    UserConclusion, UserCounterclaim, UserPremise, UserQualifier, USER_ARGUMENT_PARSE_VERSION,
 };

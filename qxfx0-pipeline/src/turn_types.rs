@@ -129,6 +129,22 @@ pub enum AnomalyShadowMode {
     TraceOnly,
 }
 
+/// Enables Debate Core as a pure post-plan observer.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub enum DebateCoreMode {
+    #[default]
+    Disabled,
+    TraceOnly,
+}
+
+/// Enables User Argument Parsing v1 as a pure post-plan observer.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub enum UserArgumentParserMode {
+    #[default]
+    Disabled,
+    TraceOnly,
+}
+
 /// Selects the ADR-0034 V2 rollout population. V1 remains the renderer and
 /// the V2 result never enters turn state in any mode.
 pub use qxfx0_plan_v2::ResponsePlanV2Mode;
@@ -167,9 +183,16 @@ impl AuthorityDecisionReceipt {
     }
 }
 
-pub(crate) const RESPONSE_PLAN_V2_CANARY_ALLOWLIST: [&str; 3] = ["правда", "произвол", "свобода"];
+pub(crate) const RESPONSE_PLAN_V2_CANARY_ALLOWLIST: [&str; 6] = [
+    "правда",
+    "произвол",
+    "свобода",
+    "время",
+    "справедливость",
+    "ответственность",
+];
 
-pub fn response_plan_v2_canary_allowlist() -> &'static [&'static str; 3] {
+pub fn response_plan_v2_canary_allowlist() -> &'static [&'static str; 6] {
     &RESPONSE_PLAN_V2_CANARY_ALLOWLIST
 }
 

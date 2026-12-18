@@ -4,9 +4,9 @@ use qxfx0_pipeline::fact_grounded::ThesisProjectionRollout;
 use qxfx0_pipeline::{
     process_turn_with_options, process_turn_with_options_and_trace,
     response_plan_v2_canary_allowlist, response_plan_v2_canary_digest,
-    response_plan_v2_state_parity, AnomalyShadowMode, ClarificationMode, DoubtShadowMode,
-    RendererAuthority, ResponsePlanV2Authority, ResponsePlanV2Mode, SameTopicSuppressionMode,
-    TurnInput, TurnOptions,
+    response_plan_v2_state_parity, AnomalyShadowMode, ClarificationMode, DebateCoreMode,
+    DoubtShadowMode, RendererAuthority, ResponsePlanV2Authority, ResponsePlanV2Mode,
+    SameTopicSuppressionMode, TurnInput, TurnOptions, UserArgumentParserMode,
 };
 use qxfx0_types::system_state::SystemState;
 use qxfx0_types::{field::Atmosphere, ThesisObservationOutcome};
@@ -53,6 +53,138 @@ fn test_replay_determinism_5_turns() {
     for (i, (a, b)) in outputs1.iter().zip(outputs2.iter()).enumerate() {
         assert_eq!(a, b, "turn {} response differs between runs", i);
     }
+}
+
+#[test]
+fn debate_core_trace_is_deterministic_and_preserves_output_and_state() {
+    let session = "debate-core-parity";
+    let input = TurnInput {
+        session_id: session.into(),
+        raw_text: "что такое свобода?".into(),
+    };
+    let mut baseline_state = test_state(session);
+    let mut observed_state = baseline_state.clone();
+    let baseline = process_turn_with_options(&input, &mut baseline_state, TurnOptions::new());
+    let mut default_state = test_state(session);
+    let (_, default_trace) =
+        process_turn_with_options_and_trace(&input, &mut default_state, TurnOptions::new());
+    assert!(
+        default_trace.debate_receipt.is_none(),
+        "debate core must stay off by default"
+    );
+    let (observed, trace) = process_turn_with_options_and_trace(
+        &input,
+        &mut observed_state,
+        TurnOptions::new().with_debate_core(DebateCoreMode::TraceOnly),
+    );
+
+    assert_eq!(baseline.response, observed.response);
+    assert_eq!(baseline.blocked, observed.blocked);
+    assert_eq!(
+        qxfx0_pipeline::execution_trace::calculate_stable_digest(&baseline_state).unwrap(),
+        qxfx0_pipeline::execution_trace::calculate_stable_digest(&observed_state).unwrap()
+    );
+    let receipt = trace
+        .debate_receipt
+        .expect("trace-only mode must emit a receipt");
+    receipt.validate().unwrap();
+    assert_eq!(receipt.topic_id, "свобода");
+    assert_eq!(receipt.nodes.len(), 3);
+    assert_eq!(receipt.edges.len(), 2);
+    let thesis = receipt
+        .nodes
+        .iter()
+        .find(|node| node.kind == qxfx0_types::ArgumentNodeKind::Thesis)
+        .unwrap();
+    let consequence = receipt
+        .nodes
+        .iter()
+        .find(|node| node.kind == qxfx0_types::ArgumentNodeKind::Consequence)
+        .unwrap();
+    assert!(receipt.edges.iter().any(|edge| {
+        edge.kind == qxfx0_types::ArgumentEdgeKind::Entails
+            && edge.from == thesis.id
+            && edge.to == consequence.id
+    }));
+
+    let mut replay_state = test_state(session);
+    let (_, replay_trace) = process_turn_with_options_and_trace(
+        &input,
+        &mut replay_state,
+        TurnOptions::new().with_debate_core(DebateCoreMode::TraceOnly),
+    );
+    assert_eq!(receipt.digest, replay_trace.debate_receipt.unwrap().digest);
+}
+
+#[test]
+fn user_argument_trace_is_deterministic_private_and_preserves_output_and_state() {
+    let session = "user-argument-parity";
+    let text = "Свобода требует ответственности, потому что выбор имеет последствия.";
+    let input = TurnInput {
+        session_id: session.into(),
+        raw_text: text.into(),
+    };
+    let mut baseline_state = test_state(session);
+    let mut observed_state = baseline_state.clone();
+    let baseline = process_turn_with_options(&input, &mut baseline_state, TurnOptions::new());
+
+    let mut default_state = test_state(session);
+    let (_, default_trace) =
+        process_turn_with_options_and_trace(&input, &mut default_state, TurnOptions::new());
+    assert!(
+        default_trace.user_argument_receipt.is_none(),
+        "user argument parsing must stay off by default"
+    );
+
+    let (observed, trace) = process_turn_with_options_and_trace(
+        &input,
+        &mut observed_state,
+        TurnOptions::new().with_user_argument_parser(UserArgumentParserMode::TraceOnly),
+    );
+    assert_eq!(baseline.response, observed.response);
+    assert_eq!(baseline.blocked, observed.blocked);
+    assert_eq!(
+        qxfx0_pipeline::execution_trace::calculate_stable_digest(&baseline_state).unwrap(),
+        qxfx0_pipeline::execution_trace::calculate_stable_digest(&observed_state).unwrap()
+    );
+
+    let receipt = trace
+        .user_argument_receipt
+        .expect("trace-only mode must emit a receipt");
+    receipt.validate().unwrap();
+    assert_eq!(receipt.disposition(), qxfx0_types::ParseDisposition::Parsed);
+    assert_eq!(receipt.nodes().len(), 2);
+    assert_eq!(receipt.relations().len(), 1);
+    let encoded = serde_json::to_string(&receipt).unwrap();
+    assert!(!encoded.contains(text));
+    assert!(!encoded.contains(session));
+
+    let mut replay_state = test_state(session);
+    let (_, replay_trace) = process_turn_with_options_and_trace(
+        &input,
+        &mut replay_state,
+        TurnOptions::new().with_user_argument_parser(UserArgumentParserMode::TraceOnly),
+    );
+    assert_eq!(
+        receipt.digest(),
+        replay_trace.user_argument_receipt.unwrap().digest()
+    );
+
+    let unknown_text = "Кванточайник обосновывает свободу.";
+    let unknown_input = TurnInput {
+        session_id: "user-argument-unknown".into(),
+        raw_text: unknown_text.into(),
+    };
+    let mut unknown_state = test_state("user-argument-unknown");
+    let (_, unknown_trace) = process_turn_with_options_and_trace(
+        &unknown_input,
+        &mut unknown_state,
+        TurnOptions::new().with_user_argument_parser(UserArgumentParserMode::TraceOnly),
+    );
+    let unknown_encoded =
+        serde_json::to_string(&unknown_trace.user_argument_receipt.unwrap()).unwrap();
+    assert!(!unknown_encoded.to_lowercase().contains("кванточайник"));
+    assert!(!unknown_encoded.contains("user-argument-unknown"));
 }
 
 #[test]
@@ -597,7 +729,14 @@ fn test_stage_trace_is_replay_deterministic() {
 fn response_plan_v2_canary_is_sorted_stable_and_attribute_preserving() {
     assert_eq!(
         response_plan_v2_canary_allowlist(),
-        &["правда", "произвол", "свобода"]
+        &[
+            "правда",
+            "произвол",
+            "свобода",
+            "время",
+            "справедливость",
+            "ответственность",
+        ]
     );
     assert_eq!(
         response_plan_v2_canary_digest(),
@@ -833,7 +972,14 @@ fn response_plan_v2_canary_authority_is_explicit_and_rolls_back_to_v1() {
 
 #[test]
 fn response_plan_v2_behavioral_canary_respects_the_define_only_boundary() {
-    let topics = ["правда", "произвол", "свобода"];
+    let topics = [
+        "правда",
+        "произвол",
+        "свобода",
+        "время",
+        "справедливость",
+        "ответственность",
+    ];
     for topic in topics {
         let session_id = format!("v2-behavioral-{topic}");
         let mut state = test_state(&session_id);

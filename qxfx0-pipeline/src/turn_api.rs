@@ -4,9 +4,10 @@
 //! `TurnOptions` so behaviour selection stays data, not names.
 
 use crate::turn_types::{
-    AnomalyShadowMode, ClarificationMode, DoubtShadowMode, PipelineStageTimings, RendererAuthority,
-    ResponsePlanV2Authority, ResponsePlanV2Config, ResponsePlanV2Mode, SameTopicSuppressionMode,
-    SignedStanceDecisionOutcome, StanceProvenanceMode, SubjectAuthority, TurnInput, TurnOutput,
+    AnomalyShadowMode, ClarificationMode, DebateCoreMode, DoubtShadowMode, PipelineStageTimings,
+    RendererAuthority, ResponsePlanV2Authority, ResponsePlanV2Config, ResponsePlanV2Mode,
+    SameTopicSuppressionMode, SignedStanceDecisionOutcome, StanceProvenanceMode, SubjectAuthority,
+    TurnInput, TurnOutput, UserArgumentParserMode,
 };
 use crate::{execution_trace, fact_grounded, EssenceAblation};
 use crate::{finish_pipeline_trace, new_pipeline_trace, process_turn_internal};
@@ -46,6 +47,10 @@ pub struct TurnOptions {
     /// only by explicit switches for pinned comparisons — never
     /// persisted, never a second default.
     pub subject_authority: SubjectAuthority,
+    /// Debate Core evidence observer (post-plan, trace-only).
+    pub debate_core: DebateCoreMode,
+    /// User Argument Parsing v1 evidence observer (post-plan, trace-only).
+    pub user_argument_parser: UserArgumentParserMode,
 }
 
 impl Default for TurnOptions {
@@ -62,6 +67,8 @@ impl Default for TurnOptions {
             salience_weights_v2: qxfx0_self_v2::SalienceWeightsV2::calibrated(),
             essence_v2_ablation: EssenceAblation::default(),
             subject_authority: SubjectAuthority::default(),
+            debate_core: DebateCoreMode::default(),
+            user_argument_parser: UserArgumentParserMode::default(),
         }
     }
 }
@@ -139,6 +146,16 @@ impl TurnOptions {
 
     pub fn with_subject_authority(mut self, authority: SubjectAuthority) -> Self {
         self.subject_authority = authority;
+        self
+    }
+
+    pub fn with_debate_core(mut self, mode: DebateCoreMode) -> Self {
+        self.debate_core = mode;
+        self
+    }
+
+    pub fn with_user_argument_parser(mut self, mode: UserArgumentParserMode) -> Self {
+        self.user_argument_parser = mode;
         self
     }
 }

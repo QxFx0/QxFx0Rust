@@ -7,6 +7,7 @@ pub mod b2_report;
 #[cfg(test)]
 mod conjugate_pipeline;
 pub mod conversation_fsm;
+mod debate;
 pub mod essence_view;
 #[path = "tracing.rs"]
 pub mod execution_trace;
@@ -16,6 +17,7 @@ pub mod shadow_plan;
 mod stages;
 pub mod stance_request;
 pub mod turn_context;
+mod user_argument;
 #[cfg(test)]
 mod vector_pipeline;
 
@@ -453,6 +455,8 @@ pub(crate) fn process_turn_internal(
         salience_weights_v2,
         essence_v2_ablation,
         subject_authority,
+        debate_core,
+        user_argument_parser,
     } = options;
     if input.session_id.trim().is_empty()
         || input.session_id.chars().count() > 128
@@ -671,6 +675,31 @@ pub(crate) fn process_turn_internal(
             return recovery_output(state, &recovery, RecoveryCause::PlanShadow);
         }
     };
+
+    if debate_core == DebateCoreMode::TraceOnly {
+        if let Some(trace) = trace.as_deref_mut() {
+            match debate::observe(&planned) {
+                Ok(receipt) => {
+                    if let Err(error) = trace.set_debate_receipt(receipt) {
+                        tracing::warn!("debate observation skipped: {error}");
+                    }
+                }
+                Err(error) => tracing::warn!("debate observation skipped: {error}"),
+            }
+        }
+    }
+    if user_argument_parser == UserArgumentParserMode::TraceOnly {
+        if let Some(trace) = trace.as_deref_mut() {
+            match user_argument::observe(&planned) {
+                Ok(receipt) => {
+                    if let Err(error) = trace.set_user_argument_receipt(receipt) {
+                        tracing::warn!("user argument observation skipped: {error}");
+                    }
+                }
+                Err(error) => tracing::warn!("user argument observation skipped: {error}"),
+            }
+        }
+    }
 
     // Stage 4: Render
     let rendered = match execute_stage(
