@@ -22,7 +22,10 @@ jobs:
   release-gate:
     name: Format + Clippy + Test + Release
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Full debug tests (~15m) plus the instrumented llvm-cov test run (~25m)
+    # and release gates exceed the 30m default, so leave headroom for a cold
+    # cache while still bounding a hung job.
+    timeout-minutes: 90
 
     steps:
       - name: Checkout repository
