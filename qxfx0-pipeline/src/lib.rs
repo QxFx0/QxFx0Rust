@@ -1254,7 +1254,7 @@ mod tests {
     }
 
     #[test]
-    fn response_plan_v2_shadow_covers_60_topics_and_129_claims() {
+    fn response_plan_v2_shadow_covers_141_topics_and_291_claims() {
         let registry = qxfx0_semantic::argued_topic_registry().expect("audited registry");
         let mut topics = 0usize;
         let mut claims = 0usize;

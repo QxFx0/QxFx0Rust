@@ -23,7 +23,7 @@ The CLI is the supported production surface. It includes:
   (reflexive included), 42,239 adjective and 68 closed-class pronoun
   paradigms, rule-based out-of-vocabulary declension and preposition
   government;
-- 207 seed atoms, 346 semantic relations and 291 curated `FactRecord` values;
+- 207 seed atoms, 346 semantic relations and 295 curated `FactRecord` values;
 - a 141-topic/291-claim audited ResponsePlan V2 corpus with manifest, replay,
   realization-parity and zero-downgrade gates;
 - the «Кодекс» practice loop: deterministic topic revisits, prior-position
@@ -271,8 +271,8 @@ QxFx0 Rust v0.1.1 health check:
   [OK] Adjective lexicon: 42239 digest-pinned adjective paradigms; probes operational
   [OK] Pronoun lexicon: 68 digest-pinned closed-class paradigms
   [OK] Code registry: 97 typed atoms, 1353 relations, 1322 RelComposes edges
-  [OK] Knowledge pack: active immutable pack fingerprint sha256:…, 291 facts
-  [OK] Curated FactRegistry: 291 curated FactId records re-resolve successfully
+  [OK] Knowledge pack: active immutable pack fingerprint sha256:…, 295 facts
+  [OK] Curated FactRegistry: 295 curated FactId records re-resolve successfully
   [OK] Perspective boundary: bounded PerspectiveState valid; fact-grounded rollout default is Disabled
   [OK] Stance authority: signed attestation, bounded provenance, and temporal contract versions valid
   [OK] Self layer V2: conatus builtin weights positive; essence defaults coherent; empty carrier never commits; salience + deliberation builtins coherent

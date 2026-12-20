@@ -632,6 +632,23 @@
     }
   },
   {
+    "predicate_ref": "dolg_dolzhenstvovanie",
+    "record": {
+      "id": "fact.dolg_dolzhenstvovanie",
+      "subject": "concept.долг",
+      "relation": "RelIsA",
+      "object": "concept.долженствование",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:dolg_dolzhenstvovanie",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
     "predicate_ref": "dolzhenstvovanie_vyrazhaet",
     "record": {
       "id": "fact.dolzhenstvovanie_vyrazhaet",
@@ -694,6 +711,23 @@
       "confidence_basis_points": 9000,
       "source_pack": "philosophy-core-v1",
       "source_ref": "predicate:dom_svyazan",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "doverie_vozmozhnost",
+    "record": {
+      "id": "fact.doverie_vozmozhnost",
+      "subject": "concept.доверие",
+      "relation": "RelIsA",
+      "object": "concept.возможность",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:doverie_vozmozhnost",
       "valid_from": null,
       "valid_to": null,
       "status": "curated"
@@ -4670,6 +4704,23 @@
     }
   },
   {
+    "predicate_ref": "vlast_poriadok",
+    "record": {
+      "id": "fact.vlast_poriadok",
+      "subject": "concept.власть",
+      "relation": "RelIsA",
+      "object": "concept.порядок",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:vlast_poriadok",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
     "predicate_ref": "vnimanie_trebuet",
     "record": {
       "id": "fact.vnimanie_trebuet",
@@ -4961,6 +5012,23 @@
       "confidence_basis_points": 9000,
       "source_pack": "philosophy-core-v1",
       "source_ref": "predicate:zhelanie_predpolagaet",
+      "valid_from": null,
+      "valid_to": null,
+      "status": "curated"
+    }
+  },
+  {
+    "predicate_ref": "zhizn_protsess",
+    "record": {
+      "id": "fact.zhizn_protsess",
+      "subject": "concept.жизнь",
+      "relation": "RelIsA",
+      "object": "concept.процесс",
+      "kind": "interpretive_claim",
+      "conditions": [],
+      "confidence_basis_points": 9000,
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "predicate:zhizn_protsess",
       "valid_from": null,
       "valid_to": null,
       "status": "curated"

@@ -21,7 +21,22 @@ default no-network build, wave 1 was drilled offline: 32-turn
 scratch DB × pilot quarantine file → overlay `overlay-2aa2a46b`
 (4 predicates, both evaluation legs passed, released inside the
 drill DB only). Feed: `overlay-2aa2a46b.json`. Human review scaffold:
-`REVIEW.md` — all four verdicts EMPTY, packs untouched.
+`REVIEW.md` — initially all four verdicts EMPTY and packs untouched;
+verdicts were recorded 2026-09-16 and the wave was merged into
+`philosophy-core-v1` on 2026-12-20 (see `REVIEW.md` «Merge outcome»).
+
+## Wave-1 outcome (2026-12-20)
+
+All four predicates admitted: #1–#3 with reworded surfaces, #4 as-is
+(grounds in `REVIEW.md`). They landed in `philosophy-core-v1` only as
+curated authority/background facts (`fact.vlast_poriadok`,
+`fact.doverie_vozmozhnost`, `fact.dolg_dolzhenstvovanie`,
+`fact.zhizn_protsess`), plus `concept.возможность` (`semantic_object`):
+concepts 178 → 179, pack facts 291 → 295. The audited profile remains
+141 topics / 291 admitted statements; the four background facts are
+outside it. `overlay-2aa2a46b.json` and `relations.json` untouched,
+no thematic overlay or `SPECS` entry added (catalog only re-pinned the
+core manifest digest). Refused/deferred: none in wave-1.
 
 ## Procedure for a non-empty wave (when Released overlays exist)
 

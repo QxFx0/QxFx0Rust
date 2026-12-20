@@ -2,9 +2,9 @@
   "schema_version": 1,
   "catalog_id": "qxfx0-thematic-catalog-v1",
   "catalog_version": 1,
-  "catalog_digest": "972022d8c8fdda0e8efde38296cfb74ffef473db9ad686e7f4b2fbfd7c0514ce",
+  "catalog_digest": "fc95d2e062e7cc90bf7f33c19cf2a34a8b1f8b88395fe84d625259c20d1d1fca",
   "files": {
-    "catalog.json": "3252f888a975f10bf3017bcb0ceac65b7e2bcacabeb1e580ebc8b1bda1e03098"
+    "catalog.json": "e04d6c7294f96b0ed1dbe84631adfd422b578c580c2693d981401173fa608771"
   },
-  "manifest_digest": "16afd0234da97d1a577f3da380ef6d2ba62dea76fb4489abd722b50575c4491f"
+  "manifest_digest": "63676caa77cd95f3121da23334fcf0c4a35b50dd948de44c857ee6e2de190fbc"
 }

@@ -250,23 +250,31 @@ mod tests {
         ));
     }
 
-    /// The audited registry enforces facts == statements, so profile membership
-    /// is pack-closed: every curated fact of the active pack set admits. This
-    /// is the closure property the gates rely on; `NotInProfile` guards drift
-    /// where a pack could one day carry background facts beyond the statements.
+    /// The audited registry closes over the 291 admitted statements; curated
+    /// background facts carried by the active pack are not profile members
+    /// and fail closed with `NotInProfile`.
     #[test]
-    fn profile_is_closed_over_the_active_pack() {
+    fn profile_is_closed_over_the_audited_statements_and_excludes_background_facts() {
         let (pack, argued) = pack_and_argued();
         let mut admitted = 0usize;
+        let mut background = 0usize;
         for fact_id in pack.facts().fact_id_for_predicate_members() {
-            prove_leaf_admission(fact_id, pack, argued).expect("pack fact");
-            admitted += 1;
+            match prove_leaf_admission(fact_id, pack, argued) {
+                Ok(_) => admitted += 1,
+                Err(AdmissionError::NotInProfile { .. }) => background += 1,
+                Err(error) => panic!(
+                    "unexpected admission error for {}: {error}",
+                    fact_id.as_str()
+                ),
+            }
         }
         assert_eq!(admitted, 291);
+        assert_eq!(background, 4);
+        assert_eq!(pack.facts().len(), 295);
         assert_eq!(
             pack.facts().len(),
             argued.facts().len(),
-            "every admitted predicate must have one fact"
+            "the argued registry reads the active pack fact registry"
         );
     }
 

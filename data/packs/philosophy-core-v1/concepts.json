@@ -429,6 +429,17 @@
     "version": 1
   },
   {
+    "concept_id": "concept.возможность",
+    "graph_atom_id": "возможность",
+    "canonical_lemma": "возможность",
+    "aliases": [],
+    "ontology_kind": "semantic_object",
+    "status": "curated",
+    "source_pack": "philosophy-core-v1",
+    "source_ref": "concept:возможность",
+    "version": 1
+  },
+  {
     "concept_id": "concept.воля",
     "graph_atom_id": "воля",
     "canonical_lemma": "воля",

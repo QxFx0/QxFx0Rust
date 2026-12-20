@@ -113,6 +113,7 @@ pub struct ContentAssetMetrics {
 pub struct ArguedTopicRegistry {
     topics: BTreeMap<String, ArguedTopic>,
     predicate_refs: BTreeSet<PredicateRef>,
+    admitted_fact_ids: BTreeSet<FactId>,
     content_predicates_total: usize,
     facts: FactRegistry,
 }
@@ -121,6 +122,7 @@ impl ArguedTopicRegistry {
     fn parse(source: &str) -> Result<Self, String> {
         let mut topics = BTreeMap::new();
         let mut predicate_refs = BTreeSet::new();
+        let mut admitted_fact_ids = BTreeSet::new();
         let mut content_predicates_total = 0;
         let mut evidence_record = 0u16;
 
@@ -231,6 +233,14 @@ impl ArguedTopicRegistry {
                 consequence: consequence_statement,
                 evidence_record,
             };
+            for statement in entry.statements() {
+                if !admitted_fact_ids.insert(statement.fact_id().clone()) {
+                    return Err(format!(
+                        "duplicate admitted fact '{}'",
+                        statement.fact_id().as_str()
+                    ));
+                }
+            }
             content_predicates_total += entry.statement_count();
             if topics.insert(topic.into(), entry).is_some() {
                 return Err(format!("duplicate argued topic '{topic}'"));
@@ -243,9 +253,25 @@ impl ArguedTopicRegistry {
                 topics.len()
             ));
         }
+        if content_predicates_total != 291 {
+            return Err(format!(
+                "audited_v1 must admit exactly 291 statements, found {}",
+                content_predicates_total
+            ));
+        }
+        if admitted_fact_ids.len() != content_predicates_total {
+            return Err(format!(
+                "audited_v1 must bind one distinct fact per admitted predicate: {} facts for {} predicates",
+                admitted_fact_ids.len(),
+                content_predicates_total
+            ));
+        }
 
         let facts = crate::active_pack_set().facts().clone();
-        if facts.len() != content_predicates_total {
+        // The active pack may carry curated background facts outside the
+        // audited profile (ADR-0034 §4). Every admitted predicate still has
+        // to resolve to its exact curated fact in the profile.
+        if facts.len() < content_predicates_total {
             return Err(format!(
                 "every admitted predicate must have one fact: {} facts for {} predicates",
                 facts.len(),
@@ -253,15 +279,26 @@ impl ArguedTopicRegistry {
             ));
         }
 
-        for predicate_ref in &predicate_refs {
-            facts
-                .select_by_predicate(predicate_ref)
-                .map_err(|error| error.to_string())?;
+        for topic in topics.values() {
+            for statement in topic.statements() {
+                let record = facts
+                    .select_by_predicate(statement.predicate_ref())
+                    .map_err(|error| error.to_string())?;
+                if &record.id != statement.fact_id() {
+                    return Err(format!(
+                        "admitted predicate '{}' binds fact '{}' but the profile expects '{}'",
+                        statement.predicate_ref().as_str(),
+                        record.id.as_str(),
+                        statement.fact_id().as_str()
+                    ));
+                }
+            }
         }
 
         Ok(Self {
             topics,
             predicate_refs,
+            admitted_fact_ids,
             content_predicates_total,
             facts,
         })
@@ -279,12 +316,13 @@ impl ArguedTopicRegistry {
         self.predicate_refs.contains(predicate_ref)
     }
 
-    /// Static membership of a fact in the audited profile: the fact is bound
-    /// to an admitted predicate of the profile. This is the admission canon
-    /// the leaf boundary reads (ADR-0034 §2, §4); it is stable across pack
-    /// versions as long as the bindings do not change.
+    /// Static membership of a fact in the audited profile: the fact is one
+    /// of the statements bound by the 141 audited topics. Curated background
+    /// facts carried by the active pack stay outside this boundary (ADR-0034
+    /// §2, §4); membership is stable across pack versions as long as the
+    /// audited statements do not change.
     pub fn contains_fact_id(&self, fact_id: &FactId) -> bool {
-        self.facts.fact_id_for_predicate_members().contains(fact_id)
+        self.admitted_fact_ids.contains(fact_id)
     }
 
     pub fn facts(&self) -> &FactRegistry {
@@ -331,9 +369,27 @@ mod tests {
         assert_eq!(metrics.argued_topics_admitted, 141);
         assert_eq!(metrics.argued_predicates_admitted, 141);
         assert_eq!(metrics.content_predicates_total, 291);
-        assert_eq!(registry.facts().len(), 291);
-        assert_eq!(registry.facts().count_by_status(FactStatus::Curated), 291);
+        assert_eq!(registry.facts().len(), 295);
+        assert_eq!(registry.facts().count_by_status(FactStatus::Curated), 295);
         assert_eq!(metrics.profile_enabled, "audited_v1");
+    }
+
+    #[test]
+    fn background_facts_are_curated_but_outside_the_admitted_profile() {
+        let registry = argued_topic_registry().unwrap();
+        for fact_id in [
+            "fact.doverie_vozmozhnost",
+            "fact.dolg_dolzhenstvovanie",
+            "fact.zhizn_protsess",
+            "fact.vlast_poriadok",
+        ] {
+            let fact_id = FactId::try_new(fact_id).unwrap();
+            let record = registry.facts().get(&fact_id).expect("background fact");
+            assert_eq!(record.status, FactStatus::Curated);
+            assert_eq!(record.relation.as_str(), "RelIsA");
+            assert!(!registry.contains_fact_id(&fact_id));
+        }
+        assert!(registry.contains_fact_id(&FactId::try_new("fact.freedom_choice").unwrap()));
     }
 
     #[test]

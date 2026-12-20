@@ -6,14 +6,14 @@
     "governed_clause_surfaces": 18,
     "topics_total": 141
   },
-  "manifest_digest": "343309d067230d5cdba51ad85bddca33ba492790b7430886e6002e386b8452c3",
+  "manifest_digest": "92839b013c406a81c914552aac17733a66ba739ad1c1c258599d7eb43323c20b",
   "manifest_id": "response-plan-v2-audited-corpus-v2",
   "schema_version": 2,
   "source_files": {
     "argued_topics.tsv": "45ee9e250fd8e74e276cd4a7c883c8ffdc287e3b7feb2e496bba0c0eac22a3cd",
-    "concepts.json": "399b0fac5a935c345912ef3dbe7b92ef438b87950a085c2b886926e0736bcb18",
-    "facts.json": "85cdae005b3fe949f1c9a68c778264a6f9c820abd2d84fb93ac92421df52beae",
-    "manifest.json": "102d800d6ab8cb3310b1b8e036039e29eef17106e2bc2505010ad3f1338571c6",
+    "concepts.json": "95df3ea3ff927a99148bbac782d41de2c5582caae50e7c6bdfcbbffe6bca78ec",
+    "facts.json": "2135f172f92feb66db2a97740f8969ae4aaa5c8b8ce742c8ea654def13034ba6",
+    "manifest.json": "0de83b06e65e54ba2c8e46dd47280731263621db50132f54cc0e154fc051061f",
     "relations.json": "7689145e09ff9d6ec875b475981955fd0e324d313f247d9eb14dd4558e4c81e5",
     "valency_frames.tsv": "387c5d97d3cb3dbd3d2d0e1216e1ba2545d1e897ce7575a101aefc0763db44d1"
   },
