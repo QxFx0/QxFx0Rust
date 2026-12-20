@@ -1,7 +1,7 @@
 //! Build-time generator for the precomputed adjective lexicon runtime.
 //!
 //! Usage:
-//!     cargo run -p qxfx0-morphology --example prebuild_adjective_runtime
+//!     cargo run -p qxfx0-morphology --no-default-features --example prebuild_adjective_runtime
 //!
 //! Digest-checks and parses the canonical `data/adjective_lexemes.json`,
 //! builds the surface→lemmas reverse index, then `postcard`-serializes both

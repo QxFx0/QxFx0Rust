@@ -23,11 +23,14 @@
   (release-binary renderer diversity gate and schema v18 storage/normalization gate).
 - `python3 scripts/check_ops_assets.py` (shell syntax, systemd hardening,
   timer wiring and workflow checkout credential hygiene).
-- Regenerate the morphology blob: `cargo run -p qxfx0-morphology --example prebuild_morphology_runtime`.
+- Regenerate the morphology blob:
+  `cargo run -p qxfx0-morphology --no-default-features --example prebuild_morphology_runtime`.
 - Regenerate the adjective blob after editing `data/adjective_lexemes.json`:
-  `cargo run -p qxfx0-morphology --example prebuild_adjective_runtime`
+  `cargo run -p qxfx0-morphology --no-default-features --example prebuild_adjective_runtime`
   (validates the JSON digest, rebuilds the reverse index, writes
   `data/adjective_runtime.bin`).
+  `--no-default-features` drops the `embedded-blobs` feature so the
+  generators compile on a fresh clone before the derived blobs exist.
 - Blob-storage policy (decided 2026-09-11): the two `data/*.bin` are
   derived artifacts, NOT tracked in git (`.gitignore`d; ~75MB of
   undiffable history per content wave otherwise — 173MB banked already).

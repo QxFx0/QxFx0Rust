@@ -20,12 +20,18 @@ const EMBEDDED_MANIFEST_JSON: &[u8] = include_bytes!("../../data/manifest.json")
 /// Pre-parsed, pre-indexed morphology runtime (postcard of the full
 /// `MorphologyRuntime`), generated from the canonical JSON bundle at build
 /// time by `examples/prebuild_morphology_runtime.rs`. The embedded loader
-/// (`get_runtime`) prefers this blob and only falls back to parsing the ~65 MB
-/// `lexemes.json` + rebuilding indexes if the blob is absent/corrupt (e.g. a
-/// dev tree that has not run the prebuild example). Re-generating requires a
-/// matching `data/runtime.bin` to be (re)committed; see
+/// (`get_runtime`) deserializes this blob and fails closed when it is stale or
+/// corrupt (no JSON-parse fallback); `QXFX0_DATA_DIR` is the manual override.
+/// The derived blob is gitignored and regenerated from `data/lexemes.json`; see
 /// `docs/operations/morphology-precompute-build.md`.
+///
+/// With `--no-default-features` (feature `embedded-blobs` off) the crate
+/// embeds an empty placeholder so the prebuild examples themselves can
+/// compile on a fresh clone before the derived blob exists.
+#[cfg(feature = "embedded-blobs")]
 const EMBEDDED_RUNTIME_BIN: &[u8] = include_bytes!("../../data/runtime.bin");
+#[cfg(not(feature = "embedded-blobs"))]
+const EMBEDDED_RUNTIME_BIN: &[u8] = &[];
 
 /// Byte sizes of the canonical assets compiled into the production runtime.
 /// These constants let operational tooling report the actual embedded cost
@@ -701,9 +707,9 @@ fn runtime_or_panic(result: MorphologyResult<MorphologyRuntime>) -> MorphologyRu
         panic!(
             "embedded morphology runtime.bin failed to deserialize ({e}); the \
              blob and data/lexemes.json have drifted — regenerate with \
-             `cargo run -p qxfx0-morphology --example \
-             prebuild_morphology_runtime` and commit them together \
-             (ADR-0043 U0.1: fail-closed, no JSON-parse fallback)"
+             `cargo run -p qxfx0-morphology --no-default-features --example \
+             prebuild_morphology_runtime` (derived blob is gitignored; do not \
+             commit it; ADR-0043 U0.1: fail-closed, no JSON-parse fallback)"
         )
     })
 }

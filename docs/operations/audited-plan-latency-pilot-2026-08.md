@@ -84,10 +84,10 @@ The parse/rebuild is now paid **once at build time**, not per cold process:
 the embedded `runtime.bin` (`include_bytes!("../../data/runtime.bin")`) instead of
 re-parsing JSON and rebuilding indexes; the canonical `lexemes.json` path is
 retained only for the `QXFX0_DATA_DIR` manual override. `data/runtime.bin` is
-checked into the repo alongside `data/lexemes.json`; `test_embedded_runtime_blob_is_valid`
-validates the blob's lexeme hash against the manifest and asserts a lossless
-round-trip. Regenerating after editing `data/lexemes.json` is documented in
-`docs/operations/morphology-precompute-build.md`.
+derived from `data/lexemes.json` (gitignored, regenerated locally/CI);
+`test_embedded_runtime_blob_is_valid` validates the blob's lexeme hash against
+the manifest and asserts a lossless round-trip. Regenerating after editing
+`data/lexemes.json` is documented in `docs/operations/morphology-precompute-build.md`.
 
 | Cadence soak (audited default, 60 s idle) | p50 | p95 | p99 | max | slow_turns>2s |
 |---|---|---|---|---|---|
@@ -138,7 +138,7 @@ deserialize (measured: `adjective_lexicon_init_ms ≈ 1,000 ms`). The new
 index in a **flat, zero-copy columnar layout** — two concatenated string
 buffers plus `u32` bound vectors; deserializing is a pair of `memcpy`s
 (~200 ms) and every lookup is a binary search over sorted strings.
-Generator: `cargo run -p qxfx0-morphology --example prebuild_adjective_runtime`;
+Generator: `cargo run -p qxfx0-morphology --no-default-features --example prebuild_adjective_runtime`;
 parity gate: `embedded_adjective_runtime_blob_matches_the_json_lexicon`;
 attribution diagnostic: `pipeline.adjective_lexicon_init_ms`.
 
@@ -209,7 +209,7 @@ waits on the running 1,000-turn soak (`slow_turns = 0` required).
 1. **`--render-audited-plan` → default** (`qxfx0-cli/src/main.rs`): renderer p99
    drops from 101.7 ms to 15.3 ms in-process.
 2. **Noun-runtime precompute** (`qxfx0-morphology`): `get_runtime()` deserializes
-   the committed 20.7 MB `data/runtime.bin` instead of parsing the 65 MB
+   the generated 20.7 MB `data/runtime.bin` instead of parsing the 65 MB
    `lexemes.json` + rebuilding indexes on every cold process. Generator:
    `examples/prebuild_morphology_runtime.rs`; coherency + hash test:
    `test_embedded_runtime_blob_is_valid`. This removed the intermittent
@@ -232,13 +232,13 @@ waits on the running 1,000-turn soak (`slow_turns = 0` required).
 Operational notes for maintainers:
 
 - `data/runtime.bin` (20.7 MB) and `data/adjective_runtime.bin` (64.4 MB) are
-  checked into the repo next to their canonical JSON sources. On editing
-  `data/lexemes.json` regenerate with `cargo run -p qxfx0-morphology
-  --example prebuild_morphology_runtime`; on editing
-  `data/adjective_lexemes.json` regenerate with `cargo run -p qxfx0-morphology
+  derived from their canonical JSON sources and gitignored (never committed;
+  regenerated locally and in CI). On editing `data/lexemes.json` regenerate
+  with `cargo run -p qxfx0-morphology --no-default-features --example
+  prebuild_morphology_runtime`; on editing `data/adjective_lexemes.json`
+  regenerate with `cargo run -p qxfx0-morphology --no-default-features
   --example prebuild_adjective_runtime`. Re-validate with
-  `cargo test -p qxfx0-morphology --all-features` (both parity gates) and
-  commit the blobs together with the JSON.
+  `cargo test -p qxfx0-morphology --all-features` (both parity gates).
 - The `QXFX0_DATA_DIR` override path still parses the directory's
   `lexemes.json` directly (manual/ops path, not performance-critical).
 - The pre-fault warm path touches `EMBEDDED_RUNTIME_BIN` page-by-page, so it

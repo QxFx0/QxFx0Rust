@@ -13,6 +13,13 @@ fn main() {
     println!("cargo:rerun-if-changed=../data/adjective_runtime.bin");
     println!("cargo:rerun-if-changed=../data/lexemes.json");
     println!("cargo:rerun-if-changed=../data/adjective_lexemes.json");
+    // `--no-default-features` drops the embedded-blobs feature: the crate
+    // then embeds empty placeholders so the prebuild examples can compile
+    // and generate the derived blobs on a fresh clone (breaking the
+    // chicken-and-egg between the build guard and the generators).
+    if std::env::var_os("CARGO_FEATURE_EMBEDDED_BLOBS").is_none() {
+        return;
+    }
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("manifest dir set");
     let missing: Vec<String> = ["../data/runtime.bin", "../data/adjective_runtime.bin"]
         .into_iter()
@@ -23,8 +30,10 @@ fn main() {
     if !missing.is_empty() {
         panic!(
             "derived morphology blobs missing ({}): regenerate with \
-            `cargo run -p qxfx0-morphology --example prebuild_morphology_runtime` and \
-            `cargo run -p qxfx0-morphology --example prebuild_adjective_runtime`; \
+            `cargo run --locked -p qxfx0-morphology --no-default-features \
+            --example prebuild_morphology_runtime` and \
+            `cargo run --locked -p qxfx0-morphology --no-default-features \
+            --example prebuild_adjective_runtime`; \
             see AGENTS.md (blobs are derived, not tracked)",
             missing.join(", ")
         );

@@ -26,9 +26,13 @@ build time into a bincode blob and loaded via `bincode::deserialize` at runtime
 Whenever `data/lexemes.json` or `data/manifest.json` change:
 
 ```sh
-cargo run -p qxfx0-morphology --example prebuild_morphology_runtime
+cargo run -p qxfx0-morphology --no-default-features --example prebuild_morphology_runtime
 cargo test -p qxfx0-morphology --all-features
 ```
+
+`--no-default-features` drops the `embedded-blobs` feature so the generator
+compiles on a fresh clone before `data/runtime.bin` exists; normal builds and
+tests keep the default feature and fail early if the blob is missing.
 
 The test asserts the blob's `lexemes_sha256` matches the manifest-recorded hash
 and that a fresh JSON parse yields the same lexeme count, so a stale `runtime.bin`

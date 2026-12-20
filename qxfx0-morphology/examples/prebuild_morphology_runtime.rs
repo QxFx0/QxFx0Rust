@@ -1,7 +1,7 @@
 //! Build-time generator for the precomputed morphology runtime.
 //!
 //! Usage:
-//!     cargo run -p qxfx0-morphology --example prebuild_morphology_runtime
+//!     cargo run -p qxfx0-morphology --no-default-features --example prebuild_morphology_runtime
 //!
 //! Reads the canonical `data/lexemes.json` + `data/manifest.json` (validated,
 //! hashed, version-checked by `MorphologyRuntime::load_from_bytes`), then
