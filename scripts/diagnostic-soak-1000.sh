@@ -68,4 +68,8 @@ printf 'final_doctor_ok=%s\nfinal_metrics_ok=%s\n' "$doctor_ok" "$metrics_ok" >"
 write_status completed
 emit "SOAK_FINISH state=completed turns=$turns turn_failures=$turn_failures slow_turns=$slow_turns"
 "$(dirname "$0")/soak-report.sh" "$status_file" "$log_file" "$report_file" "$diagnostics_file" >"$diagnostic_dir/summary.report"
-[ "$turn_failures" -eq 0 ] && [ "$slow_turns" -eq 0 ] && [ "$doctor_ok" -eq 1 ] && [ "$metrics_ok" -eq 1 ]
+if [ "$turn_failures" -eq 0 ] && [ "$slow_turns" -eq 0 ] && [ "$doctor_ok" -eq 1 ] && [ "$metrics_ok" -eq 1 ]; then
+    exit 0
+fi
+cat "$diagnostic_dir/summary.report" >&2 || true
+exit 1

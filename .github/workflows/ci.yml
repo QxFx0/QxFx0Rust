@@ -124,6 +124,15 @@ jobs:
           QXFX0_MAX_RESPONSE_MS: "2000"
         run: bash scripts/diagnostic-soak-1000.sh
 
+      - name: Upload cadence smoke soak artifacts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: cadence-smoke-${{ github.run_id }}
+          path: ${{ runner.temp }}/qxfx0-cadence-smoke/
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Verify committed census matches the binary
         run: python3 scripts/generate_census.py --check --binary target/release/qxfx0
 
