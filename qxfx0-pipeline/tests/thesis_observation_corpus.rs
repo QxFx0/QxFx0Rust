@@ -1,8 +1,9 @@
 use qxfx0_pipeline::fact_grounded::ThesisProjectionRollout;
 use qxfx0_pipeline::{
     process_turn_with_options, process_turn_with_options_and_trace, RendererAuthority,
-    ResponsePlanV2Authority, ResponsePlanV2Mode, TurnInput, TurnOptions,
+    ResponsePlanV2Authority, TurnInput, TurnOptions,
 };
+use qxfx0_plan_v2::ResponsePlanV2Mode;
 use qxfx0_types::{SystemState, ThesisObservationOutcome};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};

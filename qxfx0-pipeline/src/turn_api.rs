@@ -5,12 +5,13 @@
 
 use crate::turn_types::{
     AnomalyShadowMode, ClarificationMode, DebateCoreMode, DoubtShadowMode, PipelineStageTimings,
-    RendererAuthority, ResponsePlanV2Authority, ResponsePlanV2Config, ResponsePlanV2Mode,
-    SameTopicSuppressionMode, SignedStanceDecisionOutcome, StanceProvenanceMode, SubjectAuthority,
-    TurnInput, TurnOutput, UserArgumentParserMode,
+    RendererAuthority, ResponsePlanV2Authority, ResponsePlanV2Config, SameTopicSuppressionMode,
+    SignedStanceDecisionOutcome, StanceProvenanceMode, SubjectAuthority, TurnInput, TurnOutput,
+    UserArgumentParserMode,
 };
 use crate::{execution_trace, fact_grounded, EssenceAblation};
 use crate::{finish_pipeline_trace, new_pipeline_trace, process_turn_internal};
+use qxfx0_plan_v2::ResponsePlanV2Mode;
 use qxfx0_types::system_state::*;
 use serde::Serialize;
 use std::time::Instant;

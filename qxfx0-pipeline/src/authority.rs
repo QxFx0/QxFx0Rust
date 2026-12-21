@@ -4,9 +4,9 @@ use crate::execution_trace;
 use crate::turn_context::RoutedTurnContext;
 use crate::turn_types::response_plan_v2_canary_digest;
 use crate::turn_types::{
-    AuthorityDecisionReceipt, ResponsePlanV2Authority, ResponsePlanV2Mode,
-    RESPONSE_PLAN_V2_CANARY_ALLOWLIST,
+    AuthorityDecisionReceipt, ResponsePlanV2Authority, RESPONSE_PLAN_V2_CANARY_ALLOWLIST,
 };
+use qxfx0_plan_v2::ResponsePlanV2Mode;
 use qxfx0_types::*;
 use serde::Serialize;
 use sha2::{Digest, Sha256};

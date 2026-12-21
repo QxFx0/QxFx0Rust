@@ -12,7 +12,6 @@ pub mod essence_view;
 #[path = "tracing.rs"]
 pub mod execution_trace;
 pub mod fact_grounded;
-pub mod replay;
 pub mod shadow_plan;
 mod stages;
 pub mod stance_request;
@@ -1050,6 +1049,7 @@ fn trim_journal_to_cap(journal: &mut Vec<qxfx0_types::system_state::JournalRecor
 #[cfg(test)]
 mod tests {
     use super::*;
+    use qxfx0_plan_v2::ResponsePlanV2Mode;
 
     #[test]
     fn recovery_cause_names_every_stage() {

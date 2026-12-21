@@ -5,9 +5,10 @@ use qxfx0_pipeline::{
     process_turn_with_options, process_turn_with_options_and_trace,
     response_plan_v2_canary_allowlist, response_plan_v2_canary_digest,
     response_plan_v2_state_parity, AnomalyShadowMode, ClarificationMode, DebateCoreMode,
-    DoubtShadowMode, RendererAuthority, ResponsePlanV2Authority, ResponsePlanV2Mode,
-    SameTopicSuppressionMode, TurnInput, TurnOptions, UserArgumentParserMode,
+    DoubtShadowMode, RendererAuthority, ResponsePlanV2Authority, SameTopicSuppressionMode,
+    TurnInput, TurnOptions, UserArgumentParserMode,
 };
+use qxfx0_plan_v2::ResponsePlanV2Mode;
 use qxfx0_types::system_state::SystemState;
 use qxfx0_types::{field::Atmosphere, ThesisObservationOutcome};
 

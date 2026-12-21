@@ -205,7 +205,7 @@ pub fn run_turn_with_v2_shadow_trace(
         &input,
         &mut state,
         qxfx0_pipeline::TurnOptions::new()
-            .with_response_plan_v2(qxfx0_pipeline::ResponsePlanV2Mode::Shadow),
+            .with_response_plan_v2(qxfx0_plan_v2::ResponsePlanV2Mode::Shadow),
     );
     Ok(AuthorityTracedTurn {
         response: output.response,
@@ -233,9 +233,9 @@ pub fn run_turn_with_v2_authority_trace(
                 // Explicit: authority never implies mode (the builder
                 // coupling was removed; Canary turns need Canary mode).
                 if authority == qxfx0_pipeline::ResponsePlanV2Authority::Canary {
-                    qxfx0_pipeline::ResponsePlanV2Mode::Canary
+                    qxfx0_plan_v2::ResponsePlanV2Mode::Canary
                 } else {
-                    qxfx0_pipeline::ResponsePlanV2Mode::Off
+                    qxfx0_plan_v2::ResponsePlanV2Mode::Off
                 },
             ),
     );
