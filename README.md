@@ -638,10 +638,12 @@ alias; `--render-legacy` restores the legacy shadow renderer for A/B comparison.
 `legacy_shadow` records a plan-to-surface comparison in the render trace.
 See `docs/operations/audited-plan-latency-pilot-2026-08.md`.
 
-The explicit `turn --response-plan-v2-authority` path is a separate three-topic
+The explicit `turn --response-plan-v2-authority` path is a separate six-topic
 canary authority surface. It emits a verifiable external JSONL trace; the
 default turn path remains unchanged unless an authority or renderer flag is
-provided.
+provided. ADR-0049 retains this six-topic canary with V1 as the production
+default; allowlist expansion and global V2 promotion require a separate
+reviewed decision.
 
 ## Operational limits
 
