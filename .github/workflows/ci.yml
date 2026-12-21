@@ -208,6 +208,12 @@ jobs:
             "$(jq -r .manifest_digest "$RUNNER_TEMP/topic-corpus-batch.json")" = \
             "$(jq -r .compiled_batch.manifest_digest docs/evidence/topic-corpus-framework-baseline-v1.json)"
 
+      - name: Validate editorial wave ledger
+        run: |
+          python3 -m unittest tools/test_editorial_wave.py
+          python3 tools/editorial_wave.py check \
+            docs/operations/editorial-wave-1/ledger.json
+
       - name: Validate Debate Core observation corpus
         run: |
           python3 -m unittest tools/test_debate_observation.py

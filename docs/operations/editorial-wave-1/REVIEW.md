@@ -109,3 +109,8 @@ Manifests: `philosophy-core-v1/manifest.json` file hashes refreshed;
 `audited-corpus-manifest.json` and `replay-manifest.json` digests
 regenerated; `data/census.json` updated (295 facts / 295 curated
 records, 291 content predicates).
+
+Machine record: `ledger.json` pins the verdicts, canonical triples, new
+concept and feed SHA-256; `tools/editorial_wave.py check` validates the
+pack and derived manifests against it, and CI runs its unit tests plus
+the wave-1 ledger check.

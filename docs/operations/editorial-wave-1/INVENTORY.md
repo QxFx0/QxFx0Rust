@@ -42,12 +42,26 @@ core manifest digest). Refused/deferred: none in wave-1.
 
 1. `qxfx0 promotion export-pack <version> --out wave-N/<version>.json`
    per Released overlay (refuses anything but Released; never
-   overwrites).
-2. Group the exported predicates by topic (one section per topic).
-3. Human review per predicate: admit into pack sources, refuse with
-   reason, or defer. Record all three lists here.
-4. Rebuild the pack; pack gates (census/parse/doctor) must pass.
-5. Only then: next promotion cycle may reference the admitted content.
+   overwrites). Keep the exported feed immutable.
+2. Record the human review in a `ledger.json`
+   (`qxfx0.editorial-wave-ledger.v1`): one verdict per overlay predicate
+   (`admit` with admitted surface, canonical triple and rationale;
+   `refuse`; or `defer`), plus any new concept records. The ledger pins
+   the feed path and SHA-256 so drift fails closed.
+3. Run `python3 tools/editorial_wave.py validate <ledger>` and
+   `check <ledger>`. `apply <ledger>` writes only canonical triples into
+   the target pack and refreshes the pack/catalog/audited-corpus/replay
+   manifests; admitted surfaces stay in the ledger/review document.
+   For the release census, pass `--binary target/release/qxfx0` after a
+   release build.
+4. `report <ledger>` renders the Markdown verdict table and merge
+   outcome for `REVIEW.md`; keep the ledger, pack, derived manifests,
+   census and review docs in one commit.
+5. Run all gates: workspace build/test, census check, quality gates and
+   `doctor`. Background facts must not enter the audited profile
+   (`audited_profile` counts stay pinned in the ledger).
+6. Only then: next promotion cycle may reference the admitted content.
 
 Automation stops at step 1 — graph effect comes only from editorial
-admission (ADR-0043 U5.4).
+admission (ADR-0043 U5.4). Wave-1 is recorded in `ledger.json` and
+re-checks byte-for-byte through `tools/editorial_wave.py`.
