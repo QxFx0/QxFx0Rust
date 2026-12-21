@@ -2,11 +2,11 @@
   "import_id": "haskell-curated-pilot-v1",
   "schema_version": 1,
   "source_repository": "QxFx0",
-  "source_commit": "49440f81b6c84700f44082a28494a04dab7b3689",
+  "source_commit": "b67f9efd1c39a81ff0998a3e6e21cbf94ea0ec2b",
   "license": "MIT",
   "files": {
-    "inventory.jsonl": "ad0a859da906c1c4972d09613fea55e1fde9904c2955e64bee583f743a35adf5",
-    "quarantine.jsonl": "4094ecb020f0fc73c06c7f994f04cd1d752bc4fe7ffc8cedc2ae405d1654411b",
-    "metrics.json": "0ac01b3c5da38de6041d4c611dd59609c92f749a7e0ecac1574870ae8e4c65cf"
+    "inventory.jsonl": "d3afd6e957d37635b1d900d16e7a0db293629292523caa9437ae5d53ee3ff27e",
+    "quarantine.jsonl": "8d6618b014e00e4c084a45adfad1ba9041cd4082103b1ba796c6b49b51ffafab",
+    "metrics.json": "631bebb99cc8a258f6df8b30f61dda910d42f4ae05fc983236ee0e4c68d7ff7a"
   }
 }

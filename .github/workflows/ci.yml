@@ -22,34 +22,119 @@ jobs:
   release-gate:
     name: Format + Clippy + Test + Release
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Full debug tests (~15m) plus the instrumented llvm-cov test run (~25m)
+    # and release gates exceed the 30m default, so leave headroom for a cold
+    # cache while still bounding a hung job.
+    timeout-minutes: 90
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@1.93.1
+        uses: dtolnay/rust-toolchain@96d8491b80fc26e2ab48ff0c3928c002176297c8 # 1.93.1
         with:
           components: clippy, rustfmt
 
       - name: Cache Rust build
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --version 0.22.2 --locked
+
+      - name: Audit dependencies
+        run: cargo audit --deny unsound
+
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --version 0.20.2 --locked
+
+      - name: Check dependency policy
+        run: cargo deny check
 
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+      - name: Check operational scripts and systemd assets
+        run: python3 scripts/check_ops_assets.py
+
+      - name: Regenerate derived morphology blobs
+        # data/*.bin are derived artifacts (not tracked in git; see
+        # qxfx0-morphology/build.rs): rebuild them from the tracked
+        # lexeme sources before anything compiles against them.
+        run: |
+          cargo run --locked -p qxfx0-morphology --no-default-features --example prebuild_morphology_runtime
+          cargo run --locked -p qxfx0-morphology --no-default-features --example prebuild_adjective_runtime
+
       - name: Run strict clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
       - name: Run all tests and targets
-        run: cargo test --workspace --all-targets
+        run: cargo test --locked --workspace --all-targets
+
+      - name: Install pinned cargo-llvm-cov
+        run: cargo install cargo-llvm-cov --version 0.8.4 --locked
+
+      - name: Generate required coverage reports
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p coverage
+          cargo llvm-cov --locked --workspace --all-targets --lcov --output-path coverage/lcov.info
+          cargo llvm-cov --locked report --text > coverage/summary.txt
+          test -s coverage/lcov.info
+          test -s coverage/summary.txt
+
+      - name: Enforce coverage floor
+        run: python3 scripts/check_coverage.py
+
+      - name: Upload coverage reports
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: rust-coverage-${{ github.run_id }}
+          path: coverage/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Build release binaries
-        run: cargo build --workspace --release
+        run: cargo build --locked --workspace --release
 
       - name: Run production health check
         run: target/release/qxfx0 --db "$RUNNER_TEMP/qxfx0-doctor.db" doctor
+
+      - name: Run release quality gates
+        run: python3 scripts/check_quality_gates.py --binary target/release/qxfx0
+
+      - name: Run crisis corpus gate
+        run: cargo test --locked -p qxfx0-guard --test crisis_corpus
+
+      - name: Run seeded dialogue replay gate
+        run: >-
+          cargo test --locked -p qxfx0-pipeline --test robustness
+          seeded_dialogue_sequence_replays_deterministically_and_stays_valid
+          -- --exact
+
+      - name: Run cadence smoke soak
+        env:
+          QXFX0_BIN: ${{ github.workspace }}/target/release/qxfx0
+          QXFX0_DIAGNOSTIC_DIR: ${{ runner.temp }}/qxfx0-cadence-smoke
+          QXFX0_DIAGNOSTIC_TURNS: "30"
+          QXFX0_DIAGNOSTIC_INTERVAL_SECONDS: "0"
+          QXFX0_MAX_RESPONSE_MS: "2000"
+        run: bash scripts/diagnostic-soak-1000.sh
+
+      - name: Upload cadence smoke soak artifacts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: cadence-smoke-${{ github.run_id }}
+          path: ${{ runner.temp }}/qxfx0-cadence-smoke/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Verify committed census matches the binary
+        run: python3 scripts/generate_census.py --check --binary target/release/qxfx0
 
       - name: Run ResponsePlan V2 contract gates
         shell: bash
@@ -113,9 +198,9 @@ jobs:
             .topics_total == 10 and .claims_total == 25
           ' "$RUNNER_TEMP/topic-corpus-batch.json" >/dev/null
           jq -e '
-            .totals.recognized == 107 and
-            .totals.grounded == 30 and
-            .totals.audited == 30 and
+            .totals.recognized == 141 and
+            .totals.grounded == 141 and
+            .totals.audited == 141 and
             .totals.canary == 6 and
             .totals.production_stable == 6
           ' "$RUNNER_TEMP/topic-maturity.json" >/dev/null
@@ -165,7 +250,7 @@ jobs:
             > "$RUNNER_TEMP/qxfx0-release-metadata.json"
 
       - name: Upload ResponsePlan V2 operational evidence
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: response-plan-v2-operational-evidence-${{ github.run_id }}
           path: |

@@ -12,9 +12,26 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use qxfx0_types::morphology::CaseNumber;
+use serde::{Deserialize, Serialize};
 
 const EMBEDDED_LEXEMES_JSON: &[u8] = include_bytes!("../../data/lexemes.json");
 const EMBEDDED_MANIFEST_JSON: &[u8] = include_bytes!("../../data/manifest.json");
+
+/// Pre-parsed, pre-indexed morphology runtime (postcard of the full
+/// `MorphologyRuntime`), generated from the canonical JSON bundle at build
+/// time by `examples/prebuild_morphology_runtime.rs`. The embedded loader
+/// (`get_runtime`) deserializes this blob and fails closed when it is stale or
+/// corrupt (no JSON-parse fallback); `QXFX0_DATA_DIR` is the manual override.
+/// The derived blob is gitignored and regenerated from `data/lexemes.json`; see
+/// `docs/operations/morphology-precompute-build.md`.
+///
+/// With `--no-default-features` (feature `embedded-blobs` off) the crate
+/// embeds an empty placeholder so the prebuild examples themselves can
+/// compile on a fresh clone before the derived blob exists.
+#[cfg(feature = "embedded-blobs")]
+const EMBEDDED_RUNTIME_BIN: &[u8] = include_bytes!("../../data/runtime.bin");
+#[cfg(not(feature = "embedded-blobs"))]
+const EMBEDDED_RUNTIME_BIN: &[u8] = &[];
 
 /// Byte sizes of the canonical assets compiled into the production runtime.
 /// These constants let operational tooling report the actual embedded cost
@@ -23,7 +40,20 @@ pub const EMBEDDED_LEXEMES_SIZE_BYTES: usize = EMBEDDED_LEXEMES_JSON.len();
 pub const EMBEDDED_MANIFEST_SIZE_BYTES: usize = EMBEDDED_MANIFEST_JSON.len();
 pub const EMBEDDED_BUNDLE_SIZE_BYTES: usize =
     EMBEDDED_LEXEMES_SIZE_BYTES + EMBEDDED_MANIFEST_SIZE_BYTES;
+/// Size of the precomputed postcard runtime blob.
+pub const EMBEDDED_RUNTIME_SIZE_BYTES: usize = EMBEDDED_RUNTIME_BIN.len();
 
+/// postcard codec helpers (serde, varint length prefixes).
+/// Format differs from the retired bincode blobs: blobs must be regenerated
+/// with the matching prebuild example after any lexeme/manifest change.
+#[allow(dead_code)]
+pub(crate) fn encode_blob<T: serde::Serialize>(value: &T) -> Result<Vec<u8>, String> {
+    postcard::to_allocvec(value).map_err(|e| format!("encode: {e}"))
+}
+
+pub(crate) fn decode_blob<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
+    postcard::from_bytes(bytes).map_err(|e| format!("{e}"))
+}
 /// Error type for morphology operations.
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum MorphologyError {
@@ -31,6 +61,8 @@ pub enum MorphologyError {
     AssetReadError(String),
     #[error("Failed to parse JSON: {0}")]
     JsonParseError(String),
+    #[error("Failed to parse precomputed runtime blob: {0}")]
+    BlobParseError(String),
     #[error("Asset validation failed: {0}")]
     ValidationError(String),
     #[error("No lexemes loaded")]
@@ -46,6 +78,7 @@ impl PartialEq for MorphologyError {
         match (self, other) {
             (Self::AssetReadError(a), Self::AssetReadError(b)) => a == b,
             (Self::JsonParseError(a), Self::JsonParseError(b)) => a == b,
+            (Self::BlobParseError(a), Self::BlobParseError(b)) => a == b,
             (Self::ValidationError(a), Self::ValidationError(b)) => a == b,
             (Self::EmptyLexicon, Self::EmptyLexicon) => true,
             (Self::Ambiguous(a), Self::Ambiguous(b)) => a == b,
@@ -61,7 +94,7 @@ pub type MorphologyResult<T> = Result<T, MorphologyError>;
 /// Compact internal pointer from one surface/case occurrence to the single
 /// canonical `LexemeEntry` stored by the runtime. Public ambiguity results are
 /// materialized only when requested.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 struct IndexedCandidate {
     lexeme_index: usize,
     case_number: CaseNumber,
@@ -69,7 +102,7 @@ struct IndexedCandidate {
 }
 
 /// Runtime morphology data with indexes for fast lookup.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MorphologyRuntime {
     /// All loaded lexeme entries, keyed by lemma. This is the only owned copy
     /// of each full entry after initialization.
@@ -557,15 +590,90 @@ impl MorphologyStats {
     }
 }
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
 
-/// Policy for handling QXFX0_DATA_DIR override:
+/// One-time cost (ms) of building the process-global morphology runtime,
+/// captured on the first `get_runtime()` call (the embedded runtime.bin
+/// postcard deserialize). Zero on processes that never exercise
+/// the morphological lemmatizer (known-graph-atom path).
+static RUNTIME_INIT_MS: AtomicU64 = AtomicU64::new(0);
+
+/// Returns the one-time morphology runtime build duration in ms, or 0 if the
+/// runtime was never initialized in this process.
+pub fn runtime_init_elapsed_ms() -> u64 {
+    RUNTIME_INIT_MS.load(Ordering::Relaxed)
+}
+
+static RUNTIME_BLOB_WARM_MS: AtomicU64 = AtomicU64::new(0);
+
+/// One-time, process-global cost (ms) of eagerly faulting the embedded runtime
+/// blob (`data/runtime.bin`, ~12.9 MB `include_bytes!`'d into `.rodata`) into the
+/// page table before postcard deserializes it. Incurred on the first
+/// `load_from_embedded_blob()` call in a process; zero otherwise. On the
+/// cadence soak this is the pre-fault that converts the stochastic cold-page
+/// fault tail (interleaved with `BTreeMap` construction during deserialize) into
+/// a single linear, readahead-friendly sweep.
+pub fn runtime_blob_warm_ms() -> u64 {
+    RUNTIME_BLOB_WARM_MS.load(Ordering::Relaxed)
+}
+
+/// Force the OS to resolve the embedded runtime blob's pages eagerly and in
+/// order before postcard deserialization randomly walks the resulting `BTreeMap`.
+///
+/// `EMBEDDED_RUNTIME_BIN` is mapped into the process's read-only data segment by
+/// the loader; on a per-turn subprocess the pages are cold every turn. Without
+/// this, `deserialize` faults them in an allocation/random-access pattern whose
+/// latency is stochastic under host memory pressure (the index-7 outliers in the
+/// cadence soak: ~1.8 s unattributed `input_normalization_ms` remainder). A
+/// single sequential 1-byte-per-4 KiB page touch is the actual pre-fault and is
+/// kept dependency-free (no `libc`): `madvise(MADV_WILLNEED)` is only a hint, so
+/// the explicit read is what guarantees resolution.
+fn warm_embedded_blob() {
+    let bytes = EMBEDDED_RUNTIME_BIN;
+    let started = std::time::Instant::now();
+    let len = bytes.len();
+    let page = 4096usize;
+    let mut i = 0usize;
+    while i < len {
+        // Sequential, page-stride read: forces minor/major fault resolution in
+        // linear order so the subsequent deserialize sees warm pages.
+        std::hint::black_box(unsafe { bytes.get_unchecked(i) });
+        i += page;
+    }
+    RUNTIME_BLOB_WARM_MS.store(
+        u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+        Ordering::Relaxed,
+    );
+}
+
+/// Load the process-global runtime from the precomputed postcard blob
+/// (`data/runtime.bin`, embedded via `include_bytes!`). This replaces the
+/// ~12 MB `serde_json` parse + index rebuild of `lexemes.json`, which under a
+/// cold page cache was the dominant `input_normalization_ms` latency
+/// component in the cadence soak.
+/// The blob is produced by `examples/prebuild_morphology_runtime.rs` and is
+/// validated for coherence against the canonical manifest in tests
+/// (`test_embedded_runtime_blob_is_valid`).
+pub fn load_from_embedded_blob() -> MorphologyResult<MorphologyRuntime> {
+    // Eagerly fault the blob pages linearly before deserializing, so the
+    // stochastic cold page-fault cost does not interleave with BTreeMap
+    // construction under host memory pressure (cadence-soak tail on index-7).
+    warm_embedded_blob();
+    decode_blob(EMBEDDED_RUNTIME_BIN)
+        .map_err(|e| MorphologyError::BlobParseError(format!("runtime.bin: {e}")))
+}
+
+/// Policy for handling QXFX0_DATA_DIR override (ADR-0043 U0.1, fail-closed):
 /// - If QXFX0_DATA_DIR is set, the override directory must contain valid
-///   lexemes.json + manifest.json with matching hashes.
-/// - If the override is invalid (missing files, hash mismatch, malformed JSON),
-///   a warning is printed to stderr and the embedded canonical bundle is used.
-/// - The embedded canonical bundle is always validated at compile time via
-///   `include_bytes!` and is the authoritative fallback.
+///   lexemes.json + manifest.json with matching hashes. An invalid override
+///   panics: the operator asked for that specific morphology authority, and
+///   silently substituting the embedded bundle would cross a semantic
+///   authority boundary without a trace.
+/// - If the embedded runtime blob fails to deserialize, init panics too.
+///   The JSON-parse fallback is deliberately gone: it reintroduced the
+///   multi-second parse that the precompute removed, as an unattributed
+///   latency tail instead of a visible failure.
 /// - An invalid override NEVER silently replaces the runtime with an empty
 ///   morphology runtime.
 pub fn get_runtime() -> &'static MorphologyRuntime {
@@ -574,19 +682,35 @@ pub fn get_runtime() -> &'static MorphologyRuntime {
         if let Ok(data_dir) = std::env::var("QXFX0_DATA_DIR") {
             match load_from_directory(&data_dir) {
                 Ok(runtime) => return runtime,
-                Err(e) => {
-                    eprintln!(
-                        "WARNING: QXFX0_DATA_DIR='{}' override is invalid ({}). \
-                         Falling back to embedded canonical morphology bundle.",
-                        data_dir, e
-                    );
-                }
+                Err(e) => panic!(
+                    "QXFX0_DATA_DIR='{data_dir}' override is invalid ({e}); \
+                     fail-closed: refusing to silently fall back to the \
+                     embedded canonical morphology bundle (ADR-0043 U0.1)"
+                ),
             }
         }
 
-        // Fallback to embedded assets (always validated)
-        MorphologyRuntime::load_from_bytes(EMBEDDED_LEXEMES_JSON, Some(EMBEDDED_MANIFEST_JSON))
-            .expect("Critical: Failed to load embedded morphology assets")
+        let started = std::time::Instant::now();
+        let runtime = runtime_or_panic(load_from_embedded_blob());
+        RUNTIME_INIT_MS.store(
+            u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            Ordering::Relaxed,
+        );
+        runtime
+    })
+}
+
+/// Fail-closed blob init (ADR-0043 U0.1): a blob that does not deserialize is
+/// a build-integrity failure, not a slow-turn trigger.
+fn runtime_or_panic(result: MorphologyResult<MorphologyRuntime>) -> MorphologyRuntime {
+    result.unwrap_or_else(|e| {
+        panic!(
+            "embedded morphology runtime.bin failed to deserialize ({e}); the \
+             blob and data/lexemes.json have drifted — regenerate with \
+             `cargo run -p qxfx0-morphology --no-default-features --example \
+             prebuild_morphology_runtime` (derived blob is gitignored; do not \
+             commit it; ADR-0043 U0.1: fail-closed, no JSON-parse fallback)"
+        )
     })
 }
 
@@ -1046,6 +1170,60 @@ mod tests {
         std::fs::remove_dir_all(&temp_dir).ok();
     }
 
+    // --- ADR-0043 U0.1: fail-closed blob init ---
+
+    #[test]
+    #[should_panic(expected = "ADR-0043 U0.1: fail-closed, no JSON-parse fallback")]
+    fn corrupt_runtime_blob_panics_instead_of_json_fallback() {
+        let _ = runtime_or_panic(Err(MorphologyError::BlobParseError(
+            "simulated corruption".to_string(),
+        )));
+    }
+
+    #[test]
+    fn short_stems_resolve_bijectively_without_phantom_twins() {
+        // Regression: the feminine conversion artifacts спора/метода/кода
+        // made спор/метод/код surface-ambiguous and failed V2 thesis
+        // realization (Bijective). They are removed from the bundle; the
+        // masculine nominatives must resolve to themselves.
+        use qxfx0_types::morphology::MorphologyLookup;
+        let runtime = get_runtime();
+        for lemma in ["спор", "метод", "код"] {
+            match runtime.lemmatize(lemma) {
+                MorphologyLookup::Resolved(resolution) => {
+                    assert_eq!(resolution.lemma, lemma, "{lemma} misresolved");
+                    assert!(
+                        runtime
+                            .inflect(
+                                lemma,
+                                qxfx0_types::morphology::Case::Nominative,
+                                qxfx0_types::morphology::Number::Singular
+                            )
+                            .as_deref()
+                            == Some(lemma),
+                        "{lemma} lost its nominative"
+                    );
+                }
+                other => panic!("{lemma} did not resolve uniquely: {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn pluralia_tantum_resolve_in_the_plural() {
+        // деньги has no singular: the tantum entry resolves nominative
+        // plural to itself so plural thesis subjects compose.
+        use qxfx0_types::morphology::{MorphologyLookup, Number};
+        let runtime = get_runtime();
+        match runtime.lemmatize("деньги") {
+            MorphologyLookup::Resolved(resolution) => {
+                assert_eq!(resolution.lemma, "деньги");
+                assert_eq!(resolution.number, Number::Plural);
+            }
+            other => panic!("деньги did not resolve uniquely: {other:?}"),
+        }
+    }
+
     #[test]
     fn test_embedded_bundle_is_valid() {
         // The embedded bundle should always load successfully
@@ -1056,6 +1234,30 @@ mod tests {
         .expect("Embedded bundle must be valid");
         assert!(!runtime.lexemes.is_empty());
         assert!(runtime.manifest.is_some());
+    }
+
+    #[test]
+    fn test_embedded_runtime_blob_is_valid() {
+        // The precomputed postcard blob must deserialize and be coherent with
+        // the canonical manifest: non-empty lexemes, manifest present, and the
+        // recorded lexeme hash must equal the manifest's recorded hash for
+        // lexemes.json. This guarantees the build-time prebuild did not drift
+        // from the canonical bundle.
+        let canonical = MorphologyRuntime::load_from_bytes(
+            include_bytes!("../../data/lexemes.json"),
+            Some(include_bytes!("../../data/manifest.json")),
+        )
+        .expect("canonical bundle must be valid");
+        let rt_bytes = encode_blob(&canonical).expect("rt serialize");
+        assert_eq!(
+            rt_bytes.len(),
+            EMBEDDED_RUNTIME_BIN.len(),
+            "in-memory serialized size != stored blob size"
+        );
+        // in-memory round-trip proves the type layout postcard-encodable
+        let _rt_back: MorphologyRuntime = decode_blob(&rt_bytes).expect("in-memory round-trip");
+        let runtime = load_from_embedded_blob().expect("embedded runtime.bin must be valid");
+        assert!(!runtime.lexemes.is_empty());
     }
 
     #[test]

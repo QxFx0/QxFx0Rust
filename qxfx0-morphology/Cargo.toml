@@ -2,11 +2,20 @@
 name = "qxfx0-morphology"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 
+[features]
+default = ["embedded-blobs"]
+# Embeds the derived `data/runtime.bin` and `data/adjective_runtime.bin`
+# blobs. Disable (`--no-default-features`) only to build the prebuild
+# examples on a fresh clone before those derived artifacts exist.
+embedded-blobs = []
+
 [dependencies]
-qxfx0-types = { path = "../qxfx0-types" }
+qxfx0-types = { path = "../qxfx0-types", version = "0.1.1" }
+postcard = { version = "1", default-features = false, features = ["alloc"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

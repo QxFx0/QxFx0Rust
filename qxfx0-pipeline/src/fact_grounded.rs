@@ -13,6 +13,7 @@ use qxfx0_semantic::{
 };
 use qxfx0_types::{
     AtomId, ConceptId, FactId, PerspectiveState, StanceTopic, SystemStanceDecision, SystemState,
+    ThesisDigest, ThesisId, ThesisObservationOutcome, ThesisObservationReceipt,
     VerifiedStanceDecision,
 };
 use serde::{Deserialize, Serialize};
@@ -27,6 +28,21 @@ pub enum FactGroundedRollout {
     TraceOnly,
     LimitedNonProduction,
     Enabled,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ThesisProjectionRollout {
+    #[default]
+    Disabled,
+    /// Validate a catalog-bound rendered receipt after guard without changing
+    /// `SystemState`, SQLite, routing, or response authority.
+    Shadow,
+}
+impl ThesisProjectionRollout {
+    pub const fn observes(self) -> bool {
+        !matches!(self, Self::Disabled)
+    }
 }
 
 impl FactGroundedRollout {
@@ -122,6 +138,8 @@ pub struct RenderedPlanReceipt {
     pre_turn_seq: usize,
     pack_fingerprint: String,
     response_digest: String,
+    thesis_id: ThesisId,
+    thesis_digest: ThesisDigest,
 }
 
 impl RenderedPlanReceipt {
@@ -156,6 +174,13 @@ impl RenderedPlanReceipt {
             .collect::<Result<Vec<_>, _>>()?;
         let response_digest = crate::execution_trace::calculate_stable_digest(&rendered.response())
             .map_err(|error| FactGroundedCompositionError::InvalidPlan(error.to_string()))?;
+        let (thesis_digest, metadata) = packs
+            .overlay_theses()
+            .iter()
+            .find(|(_, metadata)| metadata.authority_fact_id == binding.thesis_fact_id)
+            .ok_or(FactGroundedCompositionError::MissingCatalogThesis)?;
+        let thesis_id = ThesisId::try_new(metadata.thesis_id.clone())
+            .map_err(|error| FactGroundedCompositionError::InvalidPlan(error.to_string()))?;
         Ok(Some(Self {
             binding,
             claims,
@@ -163,6 +188,8 @@ impl RenderedPlanReceipt {
             pre_turn_seq: state.dialogue.turn_count,
             pack_fingerprint: packs.fingerprint().into(),
             response_digest,
+            thesis_id,
+            thesis_digest: *thesis_digest,
         }))
     }
 
@@ -172,6 +199,54 @@ impl RenderedPlanReceipt {
 
     pub fn response_digest(&self) -> &str {
         &self.response_digest
+    }
+}
+
+/// Convert a validated internal receipt to the private, receipt-only thesis
+/// observation artifact. The internal session and response bindings are used
+/// for validation above but never copied into this external representation.
+pub(crate) fn thesis_observation_receipt(
+    outcome: ThesisObservationOutcome,
+    pre_turn_index: usize,
+    session_id: &str,
+    raw_input: &str,
+    receipt: Option<&RenderedPlanReceipt>,
+) -> Result<ThesisObservationReceipt, FactGroundedCompositionError> {
+    let pre_turn_index = u64::try_from(pre_turn_index).map_err(|_| {
+        FactGroundedCompositionError::InvalidState("turn index cannot fit receipt encoding".into())
+    })?;
+    let turn_binding = qxfx0_types::calculate_thesis_observation_turn_binding(
+        session_id,
+        pre_turn_index,
+        raw_input,
+    );
+    match (outcome, receipt) {
+        (ThesisObservationOutcome::Observed, Some(receipt)) => ThesisObservationReceipt::new(
+            outcome,
+            pre_turn_index,
+            turn_binding,
+            Some(receipt.thesis_id.clone()),
+            Some(receipt.thesis_digest),
+            Some(receipt.binding.thesis_fact_id.clone()),
+            Some(receipt.pack_fingerprint.clone()),
+        )
+        .map_err(|error| FactGroundedCompositionError::InvalidState(error.to_string())),
+        (ThesisObservationOutcome::Observed, None) => {
+            Err(FactGroundedCompositionError::RenderedPlanMissing)
+        }
+        (_, None) => ThesisObservationReceipt::new(
+            outcome,
+            pre_turn_index,
+            turn_binding,
+            None,
+            None,
+            None,
+            None,
+        )
+        .map_err(|error| FactGroundedCompositionError::InvalidState(error.to_string())),
+        (_, Some(_)) => Err(FactGroundedCompositionError::InvalidState(
+            "non-observed thesis outcome cannot export a catalog binding".into(),
+        )),
     }
 }
 
@@ -211,6 +286,8 @@ pub enum FactGroundedCompositionError {
     MultipleTheses,
     #[error("thesis FactId belongs to another topic")]
     ThesisTopicMismatch,
+    #[error("validated plan thesis is absent from the active catalog/pack registry")]
+    MissingCatalogThesis,
     #[error("audited renderer did not retain a ready plan")]
     RenderedPlanMissing,
     #[error("rendered-plan receipt belongs to another session or turn")]
@@ -266,7 +343,7 @@ pub fn finalize_fact_grounded_state(
         &receipt.claims,
         packs.facts(),
     )
-    .map_err(FactGroundedCompositionError::InvalidState)?;
+    .map_err(|error| FactGroundedCompositionError::InvalidState(error.to_string()))?;
     state.semantic.perspective = next_perspective;
     if state.semantic.pack_set_fingerprint.is_empty() {
         state.semantic.pack_set_fingerprint = packs.fingerprint().into();
@@ -309,7 +386,7 @@ pub fn compose_render_decision(
         input.binding.thesis_fact_id(),
         input.packs.facts(),
     )
-    .map_err(FactGroundedCompositionError::InvalidState)?;
+    .map_err(|error| FactGroundedCompositionError::InvalidState(error.to_string()))?;
     let authority = input
         .verified_authority
         .map(|verified| verified.decision().clone());
@@ -361,11 +438,23 @@ mod tests {
             proposition,
             detect_challenge("что такое свобода?"),
         );
-        let prepared = prepare_stage(state, input).unwrap();
+        let prepared = prepare_stage(
+            state,
+            input,
+            crate::SubjectAuthority::V1Authority,
+            qxfx0_self_v2::SalienceWeightsV2::calibrated(),
+        )
+        .unwrap();
         let routed = route_stage(state, prepared, false).unwrap();
         let plan = build_shadow_plan(&routed).unwrap();
         let planned = crate::turn_context::PlannedTurnContext::new(routed, plan);
-        render_stage(state, planned, RendererAuthority::AuditedPlan).unwrap()
+        render_stage(
+            state,
+            planned,
+            RendererAuthority::AuditedPlan,
+            crate::SubjectAuthority::V1Authority,
+        )
+        .unwrap()
     }
 
     #[test]
@@ -424,10 +513,22 @@ mod tests {
             ),
             false,
         );
-        let prepared = prepare_stage(&mut state, input).unwrap();
+        let prepared = prepare_stage(
+            &mut state,
+            input,
+            crate::SubjectAuthority::V1Authority,
+            qxfx0_self_v2::SalienceWeightsV2::calibrated(),
+        )
+        .unwrap();
         let routed = route_stage(&mut state, prepared, false).unwrap();
         let planned = plan_shadow_stage(&mut state, routed).unwrap();
-        let rendered = render_stage(&mut state, planned, RendererAuthority::LegacyShadow).unwrap();
+        let rendered = render_stage(
+            &mut state,
+            planned,
+            RendererAuthority::LegacyShadow,
+            crate::SubjectAuthority::V1Authority,
+        )
+        .unwrap();
         assert!(RenderedPlanReceipt::from_rendered(&rendered, &state, packs)
             .unwrap()
             .is_none());

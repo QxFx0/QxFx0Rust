@@ -1,0 +1,11 @@
+[Unit]
+Description=Run QxFx0 nightly cadence soak
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+AccuracySec=1m
+Persistent=true
+Unit=qxfx0-soak.service
+
+[Install]
+WantedBy=timers.target

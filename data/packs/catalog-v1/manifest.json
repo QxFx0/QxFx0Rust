@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "catalog_id": "qxfx0-thematic-catalog-v1",
+  "catalog_version": 1,
+  "catalog_digest": "fc95d2e062e7cc90bf7f33c19cf2a34a8b1f8b88395fe84d625259c20d1d1fca",
+  "files": {
+    "catalog.json": "e04d6c7294f96b0ed1dbe84631adfd422b578c580c2693d981401173fa608771"
+  },
+  "manifest_digest": "63676caa77cd95f3121da23334fcf0c4a35b50dd948de44c857ee6e2de190fbc"
+}

@@ -14,7 +14,7 @@ fn test_seed_graph_has_relations() {
 
 #[test]
 fn test_covered_topics_count() {
-    assert_eq!(COVERED_TOPICS.len(), 107, "Should have 107 covered topics");
+    assert_eq!(COVERED_TOPICS.len(), 141, "Should have 141 covered topics");
 }
 
 #[test]
@@ -63,7 +63,7 @@ fn test_deterministic_graph() {
 
 #[test]
 fn test_relation_type_count() {
-    assert_eq!(RelationType::ALL.len(), 47, "Should have 47 relation types");
+    assert_eq!(RelationType::ALL.len(), 52, "Should have 52 relation types");
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

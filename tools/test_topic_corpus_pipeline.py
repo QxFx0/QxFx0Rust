@@ -19,9 +19,9 @@ class TopicCorpusPipelineTests(unittest.TestCase):
 
     def test_inventory_preserves_maturity_boundaries(self):
         inventory = PIPELINE.maturity_inventory()
-        self.assertEqual(inventory["totals"]["recognized"], 107)
-        self.assertEqual(inventory["totals"]["grounded"], 30)
-        self.assertEqual(inventory["totals"]["audited"], 30)
+        self.assertEqual(inventory["totals"]["recognized"], 141)
+        self.assertEqual(inventory["totals"]["grounded"], 141)
+        self.assertEqual(inventory["totals"]["audited"], 141)
         self.assertEqual(inventory["totals"]["canary"], 6)
         self.assertEqual(inventory["totals"]["production_stable"], 6)
 

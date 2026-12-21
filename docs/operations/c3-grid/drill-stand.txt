@@ -1,0 +1,9 @@
+corpus: train=50 dev=50
+builtin:    train 25/50=0.500 blocked=1 | dev 25/50=0.500 blocked=0
+calibrated: train 25/50=0.500 blocked=1 | dev 25/50=0.500 blocked=0
+round 1: no strict train improvement — converged
+round-1 max flips vs calibrated on train: 0/50
+winner: r=1.003 a=0.503 c=0.753 f=0.753 fc=0.503 cs=0.603
+winner: train 25/50=0.500 blocked=1 | dev 25/50=0.500 blocked=0
+verdict: STAND — nudge stays (rule: train≥base-train AND dev≥base-dev, ≥1 strict)
+wall: 164.3s

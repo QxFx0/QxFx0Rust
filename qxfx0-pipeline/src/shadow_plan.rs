@@ -65,7 +65,9 @@ fn build_outcome(
                     ExternalSubjectKind::Phenomenon,
                     "system.external.world_cause",
                 ),
-                _ => unreachable!("guarded by the outer match"),
+                other => panic!(
+                    "shadow plan contract match escaped its outer guard (mode={other:?}, subject={trimmed_subject:?})"
+                ),
             };
             let external = ExternalSubject::new(kind, subject);
             build_contract_plan(
@@ -299,17 +301,19 @@ mod tests {
     }
 
     #[test]
-    fn recognized_but_unadmitted_topic_has_explicit_fallback() {
-        let outcome = build_outcome(PropositionMode::Define, "знание", true).unwrap();
-        let fallback = outcome
-            .fallback()
-            .expect("recognized non-argued topic must not claim content authority");
-
-        assert_eq!(fallback.reason(), FallbackReason::NoAdmissiblePredicate);
-        assert!(matches!(
-            fallback.subject(),
-            Some(FallbackSubject::KnownTopic(_))
-        ));
+    fn admission_boundary_is_closed_over_recognized_topics() {
+        // Full coverage: every recognized topic has an admitted declarative
+        // plan, so the recognized-but-unadmitted fallback is unreachable.
+        // The fallback machinery stays covered by the unknown-topic test.
+        let registry = argued_topic_registry().expect("bundled audited profile must parse");
+        for topic in qxfx0_semantic::COVERED_TOPICS {
+            let outcome = build_outcome(PropositionMode::Define, topic, true).unwrap();
+            assert!(
+                outcome.ready().is_some(),
+                "recognized topic '{topic}' must be admitted"
+            );
+        }
+        let _ = registry;
     }
 
     #[test]
@@ -330,7 +334,7 @@ mod tests {
     }
 
     #[test]
-    fn all_30_admitted_topics_build_fact_resolved_declarative_plans() {
+    fn all_60_admitted_topics_build_fact_resolved_declarative_plans() {
         let registry = argued_topic_registry().unwrap();
 
         for topic in registry.topics() {

@@ -1,0 +1,418 @@
+{
+  "schema_version": 1,
+  "catalog_id": "qxfx0-thematic-catalog-v1",
+  "catalog_version": 1,
+  "catalog_digest": "fc95d2e062e7cc90bf7f33c19cf2a34a8b1f8b88395fe84d625259c20d1d1fca",
+  "packs": [
+    {
+      "pack_id": "aesthetics-v1",
+      "pack_version": 1,
+      "manifest_digest": "5ca2d71cd2dc8877b5b3894c8a630f57d31a5a8eda3cd7ba05ba0f21da86500b",
+      "themes": [
+        "aesthetics"
+      ],
+      "concept_coverage": [],
+      "thesis_coverage": [],
+      "dependencies": [],
+      "trust_tier": "discovery_only",
+      "lifecycle": "planned",
+      "ownership": {
+        "concept_namespaces": [],
+        "thesis_namespaces": [],
+        "overlay_of": []
+      },
+      "license": "MIT",
+      "authority_facts": false
+    },
+    {
+      "pack_id": "affect-action-v1",
+      "pack_version": 1,
+      "manifest_digest": "0ee231abd2ca070c6cf997871b1243314094be55527fef13326471bdb496e883",
+      "themes": [
+        "affect-action"
+      ],
+      "concept_coverage": [],
+      "thesis_coverage": [],
+      "dependencies": [],
+      "trust_tier": "discovery_only",
+      "lifecycle": "candidate",
+      "ownership": {
+        "concept_namespaces": [],
+        "thesis_namespaces": [],
+        "overlay_of": []
+      },
+      "license": "MIT",
+      "authority_facts": false
+    },
+    {
+      "pack_id": "agency-responsibility-v1",
+      "pack_version": 1,
+      "manifest_digest": "05b539ad71444dfb43a32b109b24f2f1a9ebc857935cfa8b10267a13ec3cb3e2",
+      "themes": [
+        "agency-responsibility"
+      ],
+      "concept_coverage": [],
+      "thesis_coverage": [
+        "agency-responsibility-v1:fact.freedom_choice",
+        "agency-responsibility-v1:fact.freedom_choice.counterpoint",
+        "agency-responsibility-v1:fact.freedom_choice.consequence",
+        "agency-responsibility-v1:fact.responsibility_accountability",
+        "agency-responsibility-v1:fact.responsibility_accountability.counterpoint"
+      ],
+      "dependencies": [
+        {
+          "pack_id": "philosophy-core-v1",
+          "pack_version": 1,
+          "manifest_digest": "0de83b06e65e54ba2c8e46dd47280731263621db50132f54cc0e154fc051061f"
+        }
+      ],
+      "trust_tier": "curated_embedded",
+      "lifecycle": "approved",
+      "ownership": {
+        "concept_namespaces": [],
+        "thesis_namespaces": [
+          "agency-responsibility-v1:"
+        ],
+        "overlay_of": [
+          "philosophy-core-v1"
+        ]
+      },
+      "license": "MIT",
+      "authority_facts": false
+    },
+    {
+      "pack_id": "epistemology-truth-v1",
+      "pack_version": 1,
+      "manifest_digest": "6c53018f17f3a08e3d348fb276b06579e91ad1613ab4e526dd7ee86e081a93af",
+      "themes": [
+        "epistemology-truth"
+      ],
+      "concept_coverage": [],
+      "thesis_coverage": [
+        "epistemology-truth-v1:fact.truth_reality",
+        "epistemology-truth-v1:fact.truth_reality.counterpoint",
+        "epistemology-truth-v1:fact.truth_reality.consequence",
+        "epistemology-truth-v1:fact.opinion_position",
+        "epistemology-truth-v1:fact.opinion_position.counterpoint"
+      ],
+      "dependencies": [
+        {
+          "pack_id": "philosophy-core-v1",
+          "pack_version": 1,
+          "manifest_digest": "0de83b06e65e54ba2c8e46dd47280731263621db50132f54cc0e154fc051061f"
+        }
+      ],
+      "trust_tier": "curated_embedded",
+      "lifecycle": "approved",
+      "ownership": {
+        "concept_namespaces": [],
+        "thesis_namespaces": [
+          "epistemology-truth-v1:"
+        ],
+        "overlay_of": [
+          "philosophy-core-v1"
+        ]
+      },
+      "license": "MIT",
+      "authority_facts": false
+    },
+    {
+      "pack_id": "ethics-social-order-v1",
+      "pack_version": 1,
+      "manifest_digest": "a21498aa9dd946e679f4727e549a6ff7eef748f5820d1198db8ac3f68dd2cc81",
+      "themes": [
+        "ethics-social-order"
+      ],
+      "concept_coverage": [],
+      "thesis_coverage": [],
+      "dependencies": [],
+      "trust_tier": "discovery_only",
+      "lifecycle": "candidate",
+      "ownership": {
+        "concept_namespaces": [],
+        "thesis_namespaces": [],
+        "overlay_of": []
+      },
+      "license": "MIT",
+      "authority_facts": false
+    },
+    {
+      "pack_id": "existential-v1",
+      "pack_version": 1,
+      "manifest_digest": "6d4bb071aa1a47c68e1d136ce0fbddd9e69dfed96f33b4ee9f13a2bc811ac525",
+      "themes": [
+        "existential"
+      ],
+      "concept_coverage": [],
+      "thesis_coverage": [],
+      "dependencies": [],
+      "trust_tier": "discovery_only",
+      "lifecycle": "planned",
+      "ownership": {
+        "concept_namespaces": [],
+        "thesis_namespaces": [],
+        "overlay_of": []
+      },
+      "license": "MIT",
+      "authority_facts": false
+    },
+    {
+      "pack_id": "mind-memory-language-v1",
+      "pack_version": 1,
+      "manifest_digest": "100c2c2aea97e5597e597cd596bd8e708623f504e7cc5a2abf5aef0dde4839ae",
+      "themes": [
+        "mind-memory-language"
+      ],
+      "concept_coverage": [],
+      "thesis_coverage": [
+        "mind-memory-language-v1:fact.memory_information_process",
+        "mind-memory-language-v1:fact.memory_information_process.counterpoint",
+        "mind-memory-language-v1:fact.recollection_new_frame",
+        "mind-memory-language-v1:fact.recollection_new_frame.counterpoint",
+        "mind-memory-language-v1:fact.language_thought"
+      ],
+      "dependencies": [
+        {
+          "pack_id": "philosophy-core-v1",
+          "pack_version": 1,
+          "manifest_digest": "0de83b06e65e54ba2c8e46dd47280731263621db50132f54cc0e154fc051061f"
+        }
+      ],
+      "trust_tier": "curated_embedded",
+      "lifecycle": "approved",
+      "ownership": {
+        "concept_namespaces": [],
+        "thesis_namespaces": [
+          "mind-memory-language-v1:"
+        ],
+        "overlay_of": [
+          "philosophy-core-v1"
+        ]
+      },
+      "license": "MIT",
+      "authority_facts": false
+    },
+    {
+      "pack_id": "philosophy-core-v1",
+      "pack_version": 1,
+      "manifest_digest": "0de83b06e65e54ba2c8e46dd47280731263621db50132f54cc0e154fc051061f",
+      "themes": [
+        "philosophy-core"
+      ],
+      "concept_coverage": [
+        "concept.cherez_opyt",
+        "concept.deystvie_k_tseli",
+        "concept.deystvie_neopredelennost",
+        "concept.deystvie_nezavisimo",
+        "concept.esteticheskoe_perezhivanie",
+        "concept.fakt_sushchestvovaniya",
+        "concept.na_drugogo",
+        "concept.na_sootvetstvie_faktam",
+        "concept.ot_intuitsii",
+        "concept.ot_tochki_zreniya",
+        "concept.otsutstvie_drugogo",
+        "concept.otsutstvie_dvizheniya",
+        "concept.otsutstvie_ogranicheniy",
+        "concept.otvechat_za_svoi_deystviya",
+        "concept.paralizovat_deystvie",
+        "concept.perezhitoe_v_novoy_ramke",
+        "concept.pozitsiyu_subekta",
+        "concept.prekrashchenie_sushchestvovaniya",
+        "concept.prinyatiya_bez_dokazatelstva",
+        "concept.proshloe_nedostupno",
+        "concept.protsess_zapominaniya_hraneniya_i_vosproizvedeniya_informatsii",
+        "concept.refleksivnost_subekta",
+        "concept.s_myshleniem",
+        "concept.s_potrebnostyu",
+        "concept.s_rechyu",
+        "concept.sootvetstvie_realnosti",
+        "concept.sorazmernosti",
+        "concept.sposobnost_osoznavat_okruzhayushchiy_mir_i_samogo_sebya",
+        "concept.vliyat_na_drugih",
+        "concept.vozmozhnost_vybora",
+        "concept.аксиома",
+        "concept.алгоритм",
+        "concept.беспристрастность",
+        "concept.благодарность",
+        "concept.бытие",
+        "concept.вера",
+        "concept.верность",
+        "concept.власть",
+        "concept.внимание",
+        "concept.возможность",
+        "concept.воля",
+        "concept.воображение",
+        "concept.воспоминание",
+        "concept.воспроизводимость",
+        "concept.время",
+        "concept.выбор",
+        "concept.гармония",
+        "concept.гнев",
+        "concept.государство",
+        "concept.граница",
+        "concept.грусть",
+        "concept.действие",
+        "concept.демократия",
+        "concept.деньги",
+        "concept.диалог",
+        "concept.дисциплина",
+        "concept.длительность",
+        "concept.добро",
+        "concept.доверие",
+        "concept.договор",
+        "concept.доказательство",
+        "concept.долг",
+        "concept.долженствование",
+        "concept.дом",
+        "concept.дружба",
+        "concept.дух",
+        "concept.желание",
+        "concept.жизнь",
+        "concept.закон",
+        "concept.здоровье",
+        "concept.зло",
+        "concept.знание",
+        "concept.значение",
+        "concept.игра",
+        "concept.идентичность",
+        "concept.инстинкт",
+        "concept.интерпретация",
+        "concept.интуиция",
+        "concept.информация",
+        "concept.искусство",
+        "concept.истина",
+        "concept.история",
+        "concept.когерентность",
+        "concept.коммуникация",
+        "concept.конфликт",
+        "concept.красота",
+        "concept.культура",
+        "concept.личность",
+        "concept.любовь",
+        "concept.метод",
+        "concept.мнение",
+        "concept.молчание",
+        "concept.мораль",
+        "concept.мотивация",
+        "concept.мудрость",
+        "concept.музыка",
+        "concept.мышление",
+        "concept.надежда",
+        "concept.наука",
+        "concept.нация",
+        "concept.необходимость",
+        "concept.обмен",
+        "concept.образование",
+        "concept.объективность",
+        "concept.одиночество",
+        "concept.опыт",
+        "concept.ответственность",
+        "concept.отношения",
+        "concept.память",
+        "concept.покой",
+        "concept.помнить",
+        "concept.понимание",
+        "concept.порядок",
+        "concept.поступок",
+        "concept.поэзия",
+        "concept.права",
+        "concept.правда",
+        "concept.право",
+        "concept.привязанность",
+        "concept.призвание",
+        "concept.природа",
+        "concept.присутствие",
+        "concept.прогресс",
+        "concept.произвол",
+        "concept.процесс",
+        "concept.психика",
+        "concept.путешествие",
+        "concept.работа",
+        "concept.равенство",
+        "concept.радость",
+        "concept.развитие",
+        "concept.разум",
+        "concept.ревность",
+        "concept.революция",
+        "concept.результат",
+        "concept.ремонт",
+        "concept.ресурс",
+        "concept.решимость",
+        "concept.рынок",
+        "concept.самоопределение",
+        "concept.самооценка",
+        "concept.самосознание",
+        "concept.свидетельство",
+        "concept.свобода",
+        "concept.семья",
+        "concept.система",
+        "concept.скорость",
+        "concept.слушание",
+        "concept.смерть",
+        "concept.смысл",
+        "concept.собственность",
+        "concept.совесть",
+        "concept.сознание",
+        "concept.сомнение",
+        "concept.спокойствие",
+        "concept.спор",
+        "concept.справедливость",
+        "concept.становление",
+        "concept.страдание",
+        "concept.страх",
+        "concept.стресс",
+        "concept.существование",
+        "concept.сущность",
+        "concept.счастье",
+        "concept.талант",
+        "concept.творчество",
+        "concept.технология",
+        "concept.традиция",
+        "concept.труд",
+        "concept.уважение",
+        "concept.успех",
+        "concept.хаос",
+        "concept.цель",
+        "concept.ценность",
+        "concept.цифра",
+        "concept.человек",
+        "concept.эмоция",
+        "concept.этика",
+        "concept.язык"
+      ],
+      "thesis_coverage": [],
+      "dependencies": [],
+      "trust_tier": "curated_embedded",
+      "lifecycle": "approved",
+      "ownership": {
+        "concept_namespaces": [
+          "concept."
+        ],
+        "thesis_namespaces": [],
+        "overlay_of": []
+      },
+      "license": "MIT",
+      "authority_facts": true
+    },
+    {
+      "pack_id": "temporality-history-v1",
+      "pack_version": 1,
+      "manifest_digest": "c963b4e3509bffacb76186c40e7a599dc6623021fda2354c909579f8e57b60b1",
+      "themes": [
+        "temporality-history"
+      ],
+      "concept_coverage": [],
+      "thesis_coverage": [],
+      "dependencies": [],
+      "trust_tier": "discovery_only",
+      "lifecycle": "planned",
+      "ownership": {
+        "concept_namespaces": [],
+        "thesis_namespaces": [],
+        "overlay_of": []
+      },
+      "license": "MIT",
+      "authority_facts": false
+    }
+  ]
+}

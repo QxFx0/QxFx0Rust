@@ -6,7 +6,7 @@
 use crate::conversation_fsm::ConversationState;
 use crate::shadow_plan::ShadowPlanOutcome;
 use crate::RendererAuthority;
-use qxfx0_self::deliberation::ReconcileRule;
+use qxfx0_self::deliberation::{DeliberationTrace, ReconcileRule};
 use qxfx0_semantic::{ParsedProposition, PlanOutcome, PropositionMode, RecoveryTrace};
 use qxfx0_types::system_state::GuardStatus;
 use qxfx0_types::CanonicalMoveFamily;
@@ -19,6 +19,11 @@ pub struct TurnInputContext {
     raw_text: String,
     proposition: ParsedProposition,
     is_challenge: bool,
+    /// Input semantic frame (density doctrine, v1 scope): word units,
+    /// clause/speech act, polarity, focus, agent/target, advisory route
+    /// hint. Computed at construction; the legacy proposition detectors
+    /// stay the fallback wherever the frame emits no hint.
+    input_frame: qxfx0_semantic::input_frame::InputFrame,
 }
 impl TurnInputContext {
     pub(crate) fn new(
@@ -27,11 +32,13 @@ impl TurnInputContext {
         proposition: ParsedProposition,
         is_challenge: bool,
     ) -> Self {
+        let input_frame = qxfx0_semantic::input_frame::frame_input(&raw_text);
         Self {
             session_id,
             raw_text,
             proposition,
             is_challenge,
+            input_frame,
         }
     }
 
@@ -55,6 +62,19 @@ impl TurnInputContext {
         self.proposition.mode
     }
 
+    /// Routing mode: the frame's advisory hint wins where it fires
+    /// (high-confidence patterns only), otherwise the legacy detector
+    /// mode decides exactly as before.
+    pub fn routed_mode(&self) -> PropositionMode {
+        self.input_frame.route_hint.unwrap_or(self.proposition.mode)
+    }
+
+    /// The full input frame (polarity, focus, agent/target for future
+    /// consumers; routing reads only `routed_mode` today).
+    pub fn input_frame(&self) -> &qxfx0_semantic::input_frame::InputFrame {
+        &self.input_frame
+    }
+
     pub fn is_challenge(&self) -> bool {
         self.is_challenge
     }
@@ -69,21 +89,50 @@ pub struct PreparedTurnContext {
     essence_strength: f64,
     deliberation_family: CanonicalMoveFamily,
     deliberation_rule: ReconcileRule,
+    /// The full V1 deliberation verdict. Carried so the V2 subject core
+    /// (ADR-0043 U2) witnesses the same reconciliation the turn actually
+    /// deliberated, not a reconstruction of it.
+    deliberation_trace: DeliberationTrace,
     has_enough: bool,
+    /// ADR-0043 U3 shadow: the doubt-loop suppression fact read from the
+    /// *previous* turn (V1's immediate_confirmed_same_topic semantics).
+    /// `serde(skip)`: the stage digests stay byte-identical across the
+    /// shadow's landing — this evidence never enters the replay signature.
+    #[serde(skip)]
+    same_topic_decision_confirmed: bool,
+}
+
+/// Grouped arguments for `PreparedTurnContext::new` (Phase D5): the
+/// ten prepare-stage values travel as one struct so the constructor
+/// needs no argument-count escape hatch. Same-crate construction only.
+#[derive(Debug, Clone)]
+pub(crate) struct PreparedParams {
+    pub(crate) input: TurnInputContext,
+    pub(crate) conatus_energy: f64,
+    pub(crate) salience: f64,
+    pub(crate) holistic_dominant: bool,
+    pub(crate) essence_strength: f64,
+    pub(crate) deliberation_family: CanonicalMoveFamily,
+    pub(crate) deliberation_rule: ReconcileRule,
+    pub(crate) deliberation_trace: DeliberationTrace,
+    pub(crate) has_enough: bool,
+    pub(crate) same_topic_decision_confirmed: bool,
 }
 
 impl PreparedTurnContext {
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn new(
-        input: TurnInputContext,
-        conatus_energy: f64,
-        salience: f64,
-        holistic_dominant: bool,
-        essence_strength: f64,
-        deliberation_family: CanonicalMoveFamily,
-        deliberation_rule: ReconcileRule,
-        has_enough: bool,
-    ) -> Self {
+    pub(crate) fn new(params: PreparedParams) -> Self {
+        let PreparedParams {
+            input,
+            conatus_energy,
+            salience,
+            holistic_dominant,
+            essence_strength,
+            deliberation_family,
+            deliberation_rule,
+            deliberation_trace,
+            has_enough,
+            same_topic_decision_confirmed,
+        } = params;
         Self {
             input,
             conatus_energy,
@@ -92,7 +141,9 @@ impl PreparedTurnContext {
             essence_strength,
             deliberation_family,
             deliberation_rule,
+            deliberation_trace,
             has_enough,
+            same_topic_decision_confirmed,
         }
     }
 
@@ -124,8 +175,16 @@ impl PreparedTurnContext {
         self.deliberation_rule
     }
 
+    pub fn deliberation_trace(&self) -> &DeliberationTrace {
+        &self.deliberation_trace
+    }
+
     pub fn has_enough(&self) -> bool {
         self.has_enough
+    }
+
+    pub fn same_topic_decision_confirmed(&self) -> bool {
+        self.same_topic_decision_confirmed
     }
 }
 
@@ -210,6 +269,7 @@ pub struct RenderedTurnContext {
     plan_surface_available: bool,
     plan_surface_matches_output: Option<bool>,
     plan_render_error: Option<String>,
+    boundary_marker: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -219,6 +279,7 @@ pub(crate) struct RenderEvidence {
     pub(crate) plan_surface_available: bool,
     pub(crate) plan_surface_matches_output: Option<bool>,
     pub(crate) plan_render_error: Option<String>,
+    pub(crate) boundary_marker: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -260,6 +321,7 @@ impl RenderedTurnContext {
             plan_surface_available: evidence.plan_surface_available,
             plan_surface_matches_output: evidence.plan_surface_matches_output,
             plan_render_error: evidence.plan_render_error,
+            boundary_marker: evidence.boundary_marker,
         }
     }
 
@@ -289,6 +351,12 @@ impl RenderedTurnContext {
 
     pub fn renderer_source(&self) -> RendererSource {
         self.renderer_source
+    }
+
+    /// Whether the response carries the corpus-boundary marker appended for
+    /// recognized-but-unadmitted topics (graph-composed, not audited).
+    pub fn boundary_marker(&self) -> bool {
+        self.boundary_marker
     }
 }
 
@@ -550,6 +618,11 @@ impl StageTraceContext for RenderedTurnContext {
         }
         if let Some(error) = &self.plan_render_error {
             metadata.insert("plan_render_error".into(), error.clone());
+        }
+        // Inserted only when true so stage digests of marker-free turns stay
+        // byte-identical to the pre-marker corpus.
+        if self.boundary_marker {
+            metadata.insert("boundary_marker".into(), "true".into());
         }
         metadata
     }

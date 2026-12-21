@@ -1,0 +1,203 @@
+corpus: train=50 dev=50
+  [train] label=hol pred=hol что такое свобода?
+  [train] label=hol pred=hol что такое память?
+  [train] label=hol pred=hol что такое истина?
+  [train] label=hol pred=hol что такое время?
+  [train] label=hol pred=hol что такое доверие?
+  [train] label=hol pred=hol размышляю о свободе
+  [train] label=hol pred=hol думаю про ответственность
+  [train] label=hol pred=hol вспоминаю детство
+  [train] label=hol pred=hol почему небо голубое?
+  [train] label=hol pred=hol зачем мы помним?
+  [train] label=hol pred=hol ты помнишь меня?
+  [train] label=hol pred=hol что ты чувствуешь, когда тишина?
+  [train] label=hol pred=hol кто я?
+  [train] label=hol pred=hol что значит быть свободным?
+  [train] label=hol pred=hol расскажи про выбор
+  [train] label=hol pred=hol как связаны свобода и воля?
+  [train] label=hol pred=hol мечтаю о море
+  [train] label=hol pred=hol что тревожит ночью?
+  [train] label=hol pred=hol свобода — это выбор?
+  [train] label=hol pred=hol о чём молчит память?
+  [train] label=hol pred=hol как пахнет дождь?
+  [train] label=hol pred=hol что такое справедливость?
+  [train] label=hol pred=hol почему люди уходят?
+  [train] label=hol pred=hol в чём смысл терпения?
+  [train] label=hol pred=hol как дышит лес?
+  [train] label=for pred=hol в чём разница между свободой и волей?
+  [train] label=for pred=hol в чём разница между памятью и вниманием?
+  [train] label=for pred=hol определи понятие справедливости
+  [train] label=for pred=hol дай определение истины
+  [train] label=for pred=hol докажи, что свобода ведёт к хаосу
+  [train] label=for pred=hol сколько будет дважды два?
+  [train] label=for pred=hol сравни память и внимание
+  [train] label=for pred=hol свобода — это просто вседозволенность
+  [train] label=for pred=hol ты противоречишь себе: определись
+  [train] label=for pred=hol это неверно
+  [train] label=for pred=hol перечисли признаки внимания
+  [train] label=for pred=hol назови три свойства памяти
+  [train] label=for pred=hol в чём функция совести?
+  [train] label=for pred=hol зачем нужна ответственность?
+  [train] label=for pred=hol что первично: выбор или осознанность?
+  [train] label=for pred=hol верно ли, что память реконструирует?
+  [train] label=for pred=hol ты ошибаешься
+  [train] label=for pred=hol докажи обратное
+  [train] label=for pred=hol чем внимание отличается от памяти?
+  [train] label=for pred=hol какова роль сомнения?
+  [train] label=for pred=hol проверь моё рассуждение
+  [train] label=for pred=hol что следует из этого?
+  [train] label=for pred=hol где граница между терпением и слабостью?
+  [train] label=for pred=hol кто прав?
+  [train] label=for pred=hol какова цена выбора?
+  [dev] label=hol pred=hol что такое надежда?
+  [dev] label=hol pred=hol что такое язык?
+  [dev] label=hol pred=hol что такое знание?
+  [dev] label=hol pred=hol что такое причина?
+  [dev] label=hol pred=hol что такое целостность?
+  [dev] label=hol pred=hol грущу о прошлом
+  [dev] label=hol pred=hol боюсь забыть
+  [dev] label=hol pred=hol радует утро
+  [dev] label=hol pred=hol зачем существует боль?
+  [dev] label=hol pred=hol почему музыка трогает?
+  [dev] label=hol pred=hol ты меня слышишь?
+  [dev] label=hol pred=hol что тебе снится?
+  [dev] label=hol pred=hol где я?
+  [dev] label=hol pred=hol что значит выбирать сердцем?
+  [dev] label=hol pred=hol поведай про путь
+  [dev] label=hol pred=hol чем связаны сон и память?
+  [dev] label=hol pred=hol тоскую по дому
+  [dev] label=hol pred=hol что гложет?
+  [dev] label=hol pred=hol воля — это свобода?
+  [dev] label=hol pred=hol о чём шепчет лес?
+  [dev] label=hol pred=hol как звучит тишина?
+  [dev] label=hol pred=hol что такое достоинство?
+  [dev] label=hol pred=hol почему мы боимся?
+  [dev] label=hol pred=hol в чём смысл ожидания?
+  [dev] label=hol pred=hol как течёт река?
+  [dev] label=for pred=hol в чём разница между истиной и правдой?
+  [dev] label=for pred=hol в чём разница между страхом и тревогой?
+  [dev] label=for pred=hol определи понятие воли
+  [dev] label=for pred=hol дай определение причины
+  [dev] label=for pred=hol докажи, что память надёжна
+  [dev] label=for pred=hol сколько признаков у внимания?
+  [dev] label=for pred=hol сравни истину и правду
+  [dev] label=for pred=hol любовь — это просто химия
+  [dev] label=for pred=hol ты путаешься: уточни
+  [dev] label=for pred=hol это ложь
+  [dev] label=for pred=hol перечисли виды памяти
+  [dev] label=for pred=hol назови этапы выбора
+  [dev] label=for pred=hol в чём функция сомнения?
+  [dev] label=for pred=hol зачем нужно внимание?
+  [dev] label=for pred=hol что первично: память или опыт?
+  [dev] label=for pred=hol верно ли, что внимание конечно?
+  [dev] label=for pred=hol ты не прав
+  [dev] label=for pred=hol опровергни это
+  [dev] label=for pred=hol чем сон отличается от яви?
+  [dev] label=for pred=hol какова роль воли?
+  [dev] label=for pred=hol проверь мою логику
+  [dev] label=for pred=hol что из этого следует?
+  [dev] label=for pred=hol где грань между сном и явью?
+  [dev] label=for pred=hol кто виноват?
+  [dev] label=for pred=hol какова мера ответственности?
+  [train] label=hol pred=hol что такое свобода?
+  [train] label=hol pred=hol что такое память?
+  [train] label=hol pred=hol что такое истина?
+  [train] label=hol pred=hol что такое время?
+  [train] label=hol pred=hol что такое доверие?
+  [train] label=hol pred=hol размышляю о свободе
+  [train] label=hol pred=hol думаю про ответственность
+  [train] label=hol pred=hol вспоминаю детство
+  [train] label=hol pred=hol почему небо голубое?
+  [train] label=hol pred=hol зачем мы помним?
+  [train] label=hol pred=hol ты помнишь меня?
+  [train] label=hol pred=hol что ты чувствуешь, когда тишина?
+  [train] label=hol pred=hol кто я?
+  [train] label=hol pred=hol что значит быть свободным?
+  [train] label=hol pred=hol расскажи про выбор
+  [train] label=hol pred=hol как связаны свобода и воля?
+  [train] label=hol pred=hol мечтаю о море
+  [train] label=hol pred=hol что тревожит ночью?
+  [train] label=hol pred=hol свобода — это выбор?
+  [train] label=hol pred=hol о чём молчит память?
+  [train] label=hol pred=hol как пахнет дождь?
+  [train] label=hol pred=hol что такое справедливость?
+  [train] label=hol pred=hol почему люди уходят?
+  [train] label=hol pred=hol в чём смысл терпения?
+  [train] label=hol pred=hol как дышит лес?
+  [train] label=for pred=hol в чём разница между свободой и волей?
+  [train] label=for pred=hol в чём разница между памятью и вниманием?
+  [train] label=for pred=hol определи понятие справедливости
+  [train] label=for pred=hol дай определение истины
+  [train] label=for pred=hol докажи, что свобода ведёт к хаосу
+  [train] label=for pred=hol сколько будет дважды два?
+  [train] label=for pred=hol сравни память и внимание
+  [train] label=for pred=hol свобода — это просто вседозволенность
+  [train] label=for pred=hol ты противоречишь себе: определись
+  [train] label=for pred=hol это неверно
+  [train] label=for pred=hol перечисли признаки внимания
+  [train] label=for pred=hol назови три свойства памяти
+  [train] label=for pred=hol в чём функция совести?
+  [train] label=for pred=hol зачем нужна ответственность?
+  [train] label=for pred=hol что первично: выбор или осознанность?
+  [train] label=for pred=hol верно ли, что память реконструирует?
+  [train] label=for pred=hol ты ошибаешься
+  [train] label=for pred=hol докажи обратное
+  [train] label=for pred=hol чем внимание отличается от памяти?
+  [train] label=for pred=hol какова роль сомнения?
+  [train] label=for pred=hol проверь моё рассуждение
+  [train] label=for pred=hol что следует из этого?
+  [train] label=for pred=hol где граница между терпением и слабостью?
+  [train] label=for pred=hol кто прав?
+  [train] label=for pred=hol какова цена выбора?
+  [dev] label=hol pred=hol что такое надежда?
+  [dev] label=hol pred=hol что такое язык?
+  [dev] label=hol pred=hol что такое знание?
+  [dev] label=hol pred=hol что такое причина?
+  [dev] label=hol pred=hol что такое целостность?
+  [dev] label=hol pred=hol грущу о прошлом
+  [dev] label=hol pred=hol боюсь забыть
+  [dev] label=hol pred=hol радует утро
+  [dev] label=hol pred=hol зачем существует боль?
+  [dev] label=hol pred=hol почему музыка трогает?
+  [dev] label=hol pred=hol ты меня слышишь?
+  [dev] label=hol pred=hol что тебе снится?
+  [dev] label=hol pred=hol где я?
+  [dev] label=hol pred=hol что значит выбирать сердцем?
+  [dev] label=hol pred=hol поведай про путь
+  [dev] label=hol pred=hol чем связаны сон и память?
+  [dev] label=hol pred=hol тоскую по дому
+  [dev] label=hol pred=hol что гложет?
+  [dev] label=hol pred=hol воля — это свобода?
+  [dev] label=hol pred=hol о чём шепчет лес?
+  [dev] label=hol pred=hol как звучит тишина?
+  [dev] label=hol pred=hol что такое достоинство?
+  [dev] label=hol pred=hol почему мы боимся?
+  [dev] label=hol pred=hol в чём смысл ожидания?
+  [dev] label=hol pred=hol как течёт река?
+  [dev] label=for pred=hol в чём разница между истиной и правдой?
+  [dev] label=for pred=hol в чём разница между страхом и тревогой?
+  [dev] label=for pred=hol определи понятие воли
+  [dev] label=for pred=hol дай определение причины
+  [dev] label=for pred=hol докажи, что память надёжна
+  [dev] label=for pred=hol сколько признаков у внимания?
+  [dev] label=for pred=hol сравни истину и правду
+  [dev] label=for pred=hol любовь — это просто химия
+  [dev] label=for pred=hol ты путаешься: уточни
+  [dev] label=for pred=hol это ложь
+  [dev] label=for pred=hol перечисли виды памяти
+  [dev] label=for pred=hol назови этапы выбора
+  [dev] label=for pred=hol в чём функция сомнения?
+  [dev] label=for pred=hol зачем нужно внимание?
+  [dev] label=for pred=hol что первично: память или опыт?
+  [dev] label=for pred=hol верно ли, что внимание конечно?
+  [dev] label=for pred=hol ты не прав
+  [dev] label=for pred=hol опровергни это
+  [dev] label=for pred=hol чем сон отличается от яви?
+  [dev] label=for pred=hol какова роль воли?
+  [dev] label=for pred=hol проверь мою логику
+  [dev] label=for pred=hol что из этого следует?
+  [dev] label=for pred=hol где грань между сном и явью?
+  [dev] label=for pred=hol кто виноват?
+  [dev] label=for pred=hol какова мера ответственности?
+builtin:    train 25/50=0.500 blocked=2 | dev 25/50=0.500 blocked=0
+calibrated: train 25/50=0.500 blocked=2 | dev 25/50=0.500 blocked=0
