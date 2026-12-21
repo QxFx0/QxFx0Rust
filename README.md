@@ -495,11 +495,16 @@ The active build embeds `data/packs/philosophy-core-v1`. Its manifest hashes
 admitted. Duplicate IDs fail the complete active set, duplicate aliases remain
 explicitly ambiguous, and conflicting facts fail closed.
 
-Rebuild the current pack from audited Rust assets:
+The pack files are tracked sources of truth. Content additions are recorded
+in an editorial wave ledger and applied/checked reproducibly:
 
 ```bash
-python3 scripts/build_core_pack.py
+python3 tools/editorial_wave.py check docs/operations/editorial-wave-1/ledger.json
 ```
+
+`scripts/build_core_pack.py` and `data/concepts/concepts-v1.json` are
+historical P1 `core-concepts-v1` artifacts; the script fails closed and must
+not be used to rebuild the current pack.
 
 The typed P4 catalog is `data/packs/catalog-v1`. It records four approved digest-pinned packs and five non-authoritative candidate/planned themes. Rebuild or verify all thematic assets deterministically:
 
