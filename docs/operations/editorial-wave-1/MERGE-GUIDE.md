@@ -74,6 +74,23 @@ Census обязан измениться (Knowledge pack и Curated FactRegistry
 `data/census.json` вместе с паками, иначе CI упадёт на `--check`.
 `doctor` — Status: OK.
 
+## Шаг 4a. Воспроизводимый ledger волны
+
+Машинная запись вердиктов и канонических троек — `ledger.json`
+(`qxfx0.editorial-wave-ledger.v1`), который пинит overlay feed по
+SHA-256. Проверка и повторное применение:
+
+```sh
+python3 tools/editorial_wave.py validate docs/operations/editorial-wave-1/ledger.json
+python3 tools/editorial_wave.py check docs/operations/editorial-wave-1/ledger.json
+python3 tools/editorial_wave.py report docs/operations/editorial-wave-1/ledger.json
+```
+
+`apply` пересобирает manifest пака, каталог, audited-corpus/replay
+манифесты и (с `--binary`) census; человеческие поверхности остаются
+в ledger/REVIEW. Тест `tools/test_editorial_wave.py` доказывает, что
+`apply` с нуля байт-в-байт воспроизводит пакет и артефакты волны-1.
+
 ## Шаг 5. Фиксация разбора — выполнено
 
 `REVIEW.md` фиксирует вошедшее (файлы, id фактов, канонические

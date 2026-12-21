@@ -1,6 +1,6 @@
 # ADR 0042: Plan type unification — shared law descends to qxfx0-types
 
-Status: accepted — step 1 of the ADR-0041 roadmap
+Status: accepted — step 1 in `qxfx0-types`; step 3 landed 2026-12-21; step 2 open
 
 ADR-0041 split the V2 certificate chain into `qxfx0-plan-v2` but left the
 plan vocabulary in place: V2 imported `SemanticId`, `NonEmptyVec`,
@@ -38,3 +38,14 @@ certificate-facing APIs of `fact_model`/`argued_topics` move behind
 `qxfx0-plan-v2` once V1's renderer-facing half is disentangled; (3) retire
 `qxfx0-pipeline`'s public re-exports of V2 types so downstream consumers
 depend on `qxfx0-plan-v2` directly.
+
+## Step 3 landed (2026-12-21)
+
+`qxfx0-pipeline` no longer re-exports `ResponsePlanV2Mode` or the replay
+snapshot types. The pipeline keeps its own private import of the mode for
+`TurnOptions`/authority bookkeeping, while `qxfx0-cli`, `qxfx0-gates` and the
+pipeline's integration tests import `qxfx0_plan_v2::ResponsePlanV2Mode`
+directly. The `qxfx0-pipeline::replay` wrapper module is removed; the only
+external caller (`qxfx0-gates`) calls `qxfx0_plan_v2::verify_replay` directly.
+No behavior or serialized form changes. Step 2 (registry surface split) remains
+open as a separately reviewed migration.

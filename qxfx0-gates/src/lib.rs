@@ -259,7 +259,7 @@ fn run_canary_report_gate() -> GateReport {
             &input,
             &mut observed_state,
             qxfx0_pipeline::TurnOptions::new()
-                .with_response_plan_v2(qxfx0_pipeline::ResponsePlanV2Mode::AuditedAuthority),
+                .with_response_plan_v2(qxfx0_plan_v2::ResponsePlanV2Mode::AuditedAuthority),
         );
         let Some(step) = trace
             .steps
@@ -800,7 +800,7 @@ fn run_replay_gate() -> GateReport {
                 contract: Some(&record.contract),
                 binary_digest: Some(&manifest.reference_binary_digest),
             };
-            match qxfx0_pipeline::replay::verify_turn_record_replay(
+            match qxfx0_plan_v2::verify_replay(
                 &record,
                 qxfx0_plan_v2::ReplayLevel::Reproduction,
                 materials,

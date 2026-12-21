@@ -1,0 +1,103 @@
+{
+  "schema": "qxfx0.editorial-wave-ledger.v1",
+  "wave_id": "editorial-wave-1",
+  "reviewed_at": "2026-09-16",
+  "merged_at": "2026-12-20",
+  "target_pack": "philosophy-core-v1",
+  "scope": "curated_background_facts",
+  "feed": {
+    "path": "docs/operations/editorial-wave-1/overlay-2aa2a46b.json",
+    "schema": "promotion-export-pack-01",
+    "overlay_version": "overlay-2aa2a46bc65c959ca7ed6a741b0a3c775e05ec7c241401d143bd9206af722108",
+    "overlay_checksum": "2aa2a46bc65c959ca7ed6a741b0a3c775e05ec7c241401d143bd9206af722108",
+    "sha256": "2650b31c6662f290d6741b9de0ddbb840fc5607c7a0cb1db762f0caa6ed25bfc"
+  },
+  "audited_profile": {
+    "topics_total": 141,
+    "statements_total": 291,
+    "unchanged": true
+  },
+  "new_concepts": [
+    {
+      "concept_id": "concept.возможность",
+      "graph_atom_id": "возможность",
+      "canonical_lemma": "возможность",
+      "aliases": [],
+      "ontology_kind": "semantic_object",
+      "status": "curated",
+      "source_pack": "philosophy-core-v1",
+      "source_ref": "concept:возможность",
+      "version": 1
+    }
+  ],
+  "verdicts": [
+    {
+      "index": 1,
+      "overlay_index": 1,
+      "topic": "власть",
+      "source_line": 142,
+      "decision": "admit",
+      "admitted_surface": "порядок это способ власти навязать свой ход событий",
+      "reason": "утверждение более логичное",
+      "canonical": {
+        "subject": "concept.власть",
+        "relation": "RelIsA",
+        "object": "concept.порядок",
+        "kind": "interpretive_claim",
+        "confidence_basis_points": 9000,
+        "predicate_ref": "vlast_poriadok"
+      }
+    },
+    {
+      "index": 2,
+      "overlay_index": 2,
+      "topic": "доверие",
+      "source_line": 146,
+      "decision": "admit",
+      "admitted_surface": "Доверие вызывает возможность отсутствия страха",
+      "reason": "утверждение более логичное",
+      "canonical": {
+        "subject": "concept.доверие",
+        "relation": "RelIsA",
+        "object": "concept.возможность",
+        "kind": "interpretive_claim",
+        "confidence_basis_points": 9000,
+        "predicate_ref": "doverie_vozmozhnost"
+      }
+    },
+    {
+      "index": 3,
+      "overlay_index": 3,
+      "topic": "долг",
+      "source_line": 147,
+      "decision": "admit",
+      "admitted_surface": "ощущение долга выражает моральное долженствование",
+      "reason": "утверждение более логичное",
+      "canonical": {
+        "subject": "concept.долг",
+        "relation": "RelIsA",
+        "object": "concept.долженствование",
+        "kind": "interpretive_claim",
+        "confidence_basis_points": 9000,
+        "predicate_ref": "dolg_dolzhenstvovanie"
+      }
+    },
+    {
+      "index": 4,
+      "overlay_index": 4,
+      "topic": "жизнь",
+      "source_line": 72,
+      "decision": "admit",
+      "admitted_surface": "жизнь есть процесс постоянного становления",
+      "reason": "утверждение логично",
+      "canonical": {
+        "subject": "concept.жизнь",
+        "relation": "RelIsA",
+        "object": "concept.процесс",
+        "kind": "interpretive_claim",
+        "confidence_basis_points": 9000,
+        "predicate_ref": "zhizn_protsess"
+      }
+    }
+  ]
+}

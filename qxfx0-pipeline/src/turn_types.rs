@@ -147,7 +147,7 @@ pub enum UserArgumentParserMode {
 
 /// Selects the ADR-0034 V2 rollout population. V1 remains the renderer and
 /// the V2 result never enters turn state in any mode.
-pub use qxfx0_plan_v2::ResponsePlanV2Mode;
+use qxfx0_plan_v2::ResponsePlanV2Mode;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct AuthorityDecisionReceipt {
