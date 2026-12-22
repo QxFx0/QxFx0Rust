@@ -44,7 +44,11 @@ only from a verified backup. A v17 binary refuses a v18 database fail-closed
 1. Stop every writer (`qxfx0` CLI/serve and the monitor/backup timers).
 2. Preserve the failed database files for diagnosis; never overwrite them.
 3. Create or select a verified backup made with `qxfx0 ... backup <dest>`
-   (backup opens the source read-only and never migrates it).
+   (backup opens the source read-only and never migrates it). Treat completed
+   backups as immutable: verify or drill from a copy, because opening a
+   database with `qxfx0` switches it to WAL mode and rewrites the SQLite
+   header. The 2026-12-22 drill is recorded in
+   `docs/operations/backup-restore-drill-2026-12-22.md`.
 4. Restore the backup into place while stopped. If the restored file predates
    v18 and has pending legacy rows, run `storage normalize-legacy` as above
    before starting traffic.
